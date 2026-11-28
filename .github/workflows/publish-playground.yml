@@ -108,23 +108,25 @@ jobs:
               if current_list: out.append(f'</{current_list}>')
               return '\n'.join(out)
           
-          EXTRA = '''<style>.reading{max-width:850px;margin:0 auto;padding:64px 24px 90px}.reading h1{font-size:clamp(2.3rem,6vw,4.2rem);line-height:1.1;margin:24px 0}.reading h2{font-size:2rem;margin:48px 0 20px}.reading h3{font-size:1.4rem}.reading p,.reading li{line-height:1.8}.reading a,.post-link{color:#efb294}.reading pre{overflow:auto;background:#0b2229;padding:20px;white-space:pre-wrap}.reading blockquote{border-left:3px solid #e6a58b;padding-left:18px}.post-list{display:grid;gap:14px}.post-card{padding:24px;border:1px solid #36525a;background:#173943;border-radius:6px}.post-card h3{margin:9px 0}.post-card p{margin:8px 0}.post-meta{font-size:.8rem;letter-spacing:.05em;color:#e6a58b}.reading hr{border:0;border-top:1px solid #36525a;margin:28px 0}.category-links{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}.category-links a{padding:6px 10px;border:1px solid #36525a;border-radius:4px}</style>'''
+          EXTRA = '''<style>.reading{max-width:850px;margin:0 auto;padding:64px 24px 90px}.reading h1{font-size:clamp(2.3rem,6vw,4.2rem);line-height:1.1;margin:24px 0}.reading h2{font-size:2rem;margin:48px 0 20px}.reading h3{font-size:1.4rem}.reading p,.reading li{line-height:1.8}.reading a,.post-link{color:#efb294}.reading pre{overflow:auto;background:#0b2229;padding:20px;white-space:pre-wrap}.reading blockquote{border-left:3px solid #e6a58b;padding-left:18px}.post-list{display:grid;gap:14px}.post-card{padding:24px;border:1px solid #36525a;background:#173943;border-radius:6px}.post-card h3{margin:9px 0}.post-card p{margin:8px 0}.post-meta{font-size:.8rem;letter-spacing:.05em;color:#e6a58b}.reading hr{border:0;border-top:1px solid #36525a;margin:28px 0}.article-nav{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.language-link{border:1px solid #e6a58b;border-radius:4px;padding:8px 14px;text-decoration:none}.language-note{margin-top:40px;padding:16px 0;border-top:1px solid #36525a;color:#b4c8c7}.category-links{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}.category-links a{padding:6px 10px;border:1px solid #36525a;border-radius:4px}</style>'''
           
           def page(title, body, lang='en', prefix=''):
-              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html">Library / Kütüphane</a></nav></header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html">Home / Ana sayfa</a></footer></body></html>'''
+              nav_label='Yazılar' if lang=='tr' else 'Writing'
+              home_label='Ana sayfa' if lang=='tr' else 'Home'
+              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html">{nav_label}</a></nav></header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html">{home_label}</a></footer></body></html>'''
           
           def select(props, key):
               return (props[key]['select'] or {}).get('name', '')
           
           SECTIONS = [
-              ('numbers','Beyond Numbers','Sayıların Ötesi','∑','#713c43',('Mathematics','Finance & Data'),'Mathematics, finance, data and proofs.','Matematik, finans, veri ve kanıtlar.'),
-              ('ai','The AI Lab','Yapay Zekâ Laboratuvarı','{ }','#244942',('AI & Automation',),'AI, automation and creative experiments.','Yapay zekâ, otomasyon ve yaratıcı deneyler.'),
-              ('cinema','After the Credits','Jenerikten Sonra','▷','#67473b',('Cinema & TV',),'Cinema, television and stories that stay with us.','Sinema, diziler ve aklımızda kalan hikâyeler.'),
-              ('books','Between the Lines','Satır Araları','¶','#454052',('Books & Reading',),'Books, reading and ideas worth keeping.','Kitaplar, okumalar ve akılda kalan fikirler.'),
-              ('gaming','Beyond Reality','Gerçekliğin Ötesi','⚄','#514331',('Gaming & D&D',),'D&D, games and imaginary worlds.','D&D, oyunlar ve hayalî dünyalar.'),
-              ('life','Beautiful Chaos','Güzel Kaos','✳','#633d4c',('Life & Thoughts','Miscellaneous'),'Life, questions and thoughts without a label.','Hayat, sorular ve kalıplara sığmayan düşünceler.'),
-              ('learning','Learning in Public','Birlikte Öğrenmek','∞','#274650',('Study Notes',),'Study notes, research and new discoveries.','Ders notları, araştırmalar ve yeni keşifler.'),
-              ('projects','Things I Build','Ürettiklerim','⌘','#354854',('Projects',),'Projects, tools and interactive ideas.','Projeler, araçlar ve interaktif fikirler.')
+              ('numbers','Beyond Numbers','Sayıların Ötesinde','∑','#713c43',('Mathematics','Finance & Data'),'Mathematics, finance, data and proofs.','Matematiksel kanıtlar, finans ve verilerden çıkardığım sonuçlar.'),
+              ('ai','The AI Lab','Yapay Zekâ Atölyesi','{ }','#244942',('AI & Automation',),'AI, automation and creative experiments.','Yapay zekâyla neler yapabiliyorum? Denemelerim ve otomasyonlarım.'),
+              ('cinema','After the Credits','Jenerikten Sonra','▷','#67473b',('Cinema & TV',),'Cinema, television and stories that stay with us.','İzlediğim filmler, diziler ve aklımda kalan sahneler.'),
+              ('books','Between the Lines','Satır Araları','¶','#454052',('Books & Reading',),'Books, reading and ideas worth keeping.','Okuduğum kitaplar, altını çizdiğim satırlar ve düşündürdükleri.'),
+              ('gaming','Beyond Reality','Hayal Dünyaları','⚄','#514331',('Gaming & D&D',),'D&D, games and imaginary worlds.','D&D maceraları, oyunlar, karakterler ve fantastik dünyalar.'),
+              ('life','Beautiful Chaos','Aklıma Takılanlar','✳','#633d4c',('Life & Thoughts','Miscellaneous'),'Life, questions and thoughts without a label.','Hayata dair düşüncelerim, sorularım ve bazen sadece içimden geçenler.'),
+              ('learning','Learning in Public','Öğrenme Günlüğü','∞','#274650',('Study Notes',),'Study notes, research and new discoveries.','Ders notlarım, araştırmalarım ve yeni öğrendiğim şeyler.'),
+              ('projects','Things I Build','Ürettiklerim','⌘','#354854',('Projects',),'Projects, tools and interactive ideas.','Geliştirdiğim uygulamalar, küçük araçlar ve deneyebileceğin projeler.')
           ]
 
           def section_posts(posts, section):
@@ -139,8 +141,8 @@ jobs:
                   slug,en,tr,symbol,color,cats,desc,desc_tr=s
                   count=len(section_posts(posts,s))
                   label_en=f"{count} published " + ("article" if count==1 else "articles")
-                  label_tr=f'{count} yayımlanmış içerik'
-                  tiles.append(f'<a class="tile" style="background:{color}" href="categories/{slug}.html"><span class="tile-number">{i:02d} / {esc(symbol)}</span><h3>{esc(en)}</h3><p {bilingual(desc,desc_tr)}>{esc(desc)}</p><span class="tile-link" {bilingual(label_en+" ↗",label_tr+" ↗")}>{esc(label_en)} ↗</span></a>')
+                  label_tr=f'{count} içerik' if count else 'Henüz içerik yok'
+                  tiles.append(f'<a class="tile" style="background:{color}" href="categories/{slug}.html"><span class="tile-number">{i:02d} / {esc(symbol)}</span><h3 {bilingual(en,tr)}>{esc(en)}</h3><p {bilingual(desc,desc_tr)}>{esc(desc)}</p><span class="tile-link" {bilingual(label_en+" ↗",label_tr+" ↗")}>{esc(label_en)} ↗</span></a>')
               return '<div class="tiles">'+''.join(tiles)+'</div>'
 
           def build():
@@ -164,46 +166,99 @@ jobs:
                   ident = uuid.UUID(p['id']).hex
                   body = render_blocks(paginate('GET',f"blocks/{p['id']}/children"))
                   if not body.strip(): raise SystemExit('An approved post has no body. Add text or set Draft.')
-                  posts.append(dict(id=ident,title=title,category=category,lang=lang,typ=typ,summary=plain(q['Summary']['rich_text']),featured=q['Featured']['checkbox'],date=date[:10],body=body))
+                  pair=plain(q.get('Article Key', {}).get('rich_text', [])).strip().casefold()
+                  source=(q.get('Original Language', {}).get('select') or {}).get('name','')
+                  method=(q.get('Writing Method', {}).get('select') or {}).get('name','')
+                  posts.append(dict(id=ident,title=title,category=category,lang=lang,typ=typ,summary=plain(q['Summary']['rich_text']),featured=q['Featured']['checkbox'],date=date[:10],body=body,pair=pair,source=source,method=method))
+              pairs={}
+              for p in posts:
+                  if not p['pair']: continue
+                  group=pairs.setdefault(p['pair'],{})
+                  if p['lang'] in group: raise SystemExit('Duplicate approved language for an Article Key. Check Content Library.')
+                  group[p['lang']]=p
+              for group in pairs.values():
+                  if len(group)==2:
+                      if group['TR']['category'] != group['EN']['category']: raise SystemExit('Linked articles must have the same Category.')
+                      origins={p['source'] for p in group.values() if p['source']}
+                      if len(origins)>1: raise SystemExit('Linked articles must agree on Original Language.')
               posts.sort(key=lambda p:(p['featured'],p['date'],p['title']), reverse=True)
               out=Path('_site'); out.mkdir(exist_ok=True); (out/'posts').mkdir(exist_ok=True)
               for name in ('index.html','style.css','script.js'): shutil.copyfile(name,out/name)
               def card(p):
                   return f'<article class="post-card"><div class="post-meta">{esc(p["category"])} · {esc(p["typ"])} · {p["lang"]} {esc(p["date"])}</div><h3><a href="posts/{p["id"]}.html">{esc(p["title"])}</a></h3><p>{esc(p["summary"])}</p></article>'
               (out/'categories').mkdir(exist_ok=True)
-              empty='<p>No published content yet. / Henüz yayımlanmış içerik yok.</p>'
+              empty='<p>No published content yet. / Henüz burada içerik yok.</p>'
               links=[]
               for s in SECTIONS:
                   slug,en,tr,symbol,color,cats,desc,desc_tr=s
                   selected=section_posts(posts,s)
                   links.append(f'<a href="categories/{slug}.html">{esc(en)} · {len(selected)}</a>')
                   listing=''.join(card(p) for p in selected).replace('href="posts/','href="../posts/') or empty
-                  extra='<p><a class="post-link" href="../index.html#lab">Try the mathematics experiment / Matematik deneyini keşfet ↗</a></p>' if slug in ('numbers','projects') else ''
+                  extra='<p><a class="post-link" href="../index.html#lab">Try the mathematics experiment / Matematik deneyini dene ↗</a></p>' if slug in ('numbers','projects') else ''
                   body=f'<p class="eyebrow">{esc(symbol)} / {esc(tr)}</p><h1>{esc(en)}</h1><p>{esc(desc)} / {esc(desc_tr)}</p>{extra}<div class="post-list">{listing}</div>'
                   (out/'categories'/f'{slug}.html').write_text(page(en,body,prefix='../'),encoding='utf-8')
               unknown=[p for p in posts if not any(p['category'] in s[5] for s in SECTIONS)]
               if unknown: raise SystemExit('Unmapped approved category. Update SECTIONS before publishing.')
               all_cards=''.join(card(p) for p in posts) or empty
-              (out/'library.html').write_text(page('Content Library','<p class="eyebrow">WRITING / YAZILAR</p><h1>Ideas in the making.</h1><p>Essays, notes, reviews and experiments · Yazılar, notlar, yorumlar ve deneyler.</p><div class="category-links">'+''.join(links)+'</div><div class="post-list">'+all_cards+'</div>'),encoding='utf-8')
+              (out/'library.html').write_text(page('Content Library','<p class="eyebrow">WRITING / YAZILAR</p><h1>Ideas in the making.</h1><p>Essays, notes, reviews and experiments · Yazılarım, notlarım, yorumlarım ve deneylerim.</p><div class="category-links">'+''.join(links)+'</div><div class="post-list">'+all_cards+'</div>'),encoding='utf-8')
               for p in posts:
                   meta=f'<p class="eyebrow">{esc(p["category"])} · {esc(p["typ"])} · {p["lang"]} {esc(p["date"])}</p>'
-                  (out/'posts'/f'{p["id"]}.html').write_text(page(p['title'],f'<a href="../library.html">← Library / Kütüphane</a>{meta}<h1>{esc(p["title"])}</h1>{p["body"]}',p['lang'].lower(),'../'),encoding='utf-8')
+                  tr=p['lang']=='TR'
+                  other=pairs.get(p['pair'],{}).get('EN' if tr else 'TR') if p['pair'] else None
+                  switch=f'<a class="language-link" hreflang="{other["lang"].lower()}" href="{other["id"]}.html">{"Read in English" if tr else "Türkçe oku"} ↗</a>' if other else ''
+                  notes=[]
+                  if p['source'] in ('TR','EN'):
+                      notes.append(('Orijinal dili: '+('Türkçe' if p['source']=='TR' else 'İngilizce')) if tr else ('Originally written in '+('Turkish' if p['source']=='TR' else 'English')))
+                  methods={'AI-Assisted Translation':('Yapay zekâ destekli çeviri','AI-assisted translation'),'Co-Writing':('Yapay zekâ desteğiyle yazıldı','AI-assisted writing'),'English Original':('İngilizce yazıldı','Written in English'),'Author Original':('Yazarın kendi metni','Author-written')}
+                  if p['method'] in methods:
+                      notes.append(methods[p['method']][0 if tr else 1])
+                      if p['method'] in ('AI-Assisted Translation','Co-Writing'): notes.append('Yayın onayı: yazar' if tr else 'Author approved')
+                  note=f'<aside class="language-note"><small>{esc(" · ".join(notes))}</small></aside>' if notes else ''
+                  back='← Tüm yazılar' if tr else '← All writing'
+                  body=f'<div class="article-nav"><a href="../library.html">{back}</a>{switch}</div>{meta}<h1>{esc(p["title"])}</h1>{p["body"]}{note}'
+                  (out/'posts'/f'{p["id"]}.html').write_text(page(p['title'],body,p['lang'].lower(),'../'),encoding='utf-8')
               index=(out/'index.html').read_text(encoding='utf-8')
               anchor='<a href="#lab" data-en="The lab"'
               if anchor not in index or '<section id="lab"' not in index: raise SystemExit('Homepage structure changed. Review integration points.')
               tile_start=index.index('<div class="tiles">')
               tile_end=index.index('</section>',tile_start)
               index=index[:tile_start]+make_tiles(posts)+'\n    '+index[tile_end:]
-              index=index.replace('data-en="A mind in" data-tr="Sürekli hareket">A mind in','data-en="Curiosity is my" data-tr="Merak benim">Curiosity is my').replace('data-en="motion." data-tr="halinde bir zihin.">motion.','data-en="favorite variable." data-tr="en sevdiğim değişken.">favorite variable.')
+              index=index.replace('data-en="A mind in" data-tr="Sürekli hareket">A mind in','data-en="Curiosity is my" data-tr="Her şey">Curiosity is my').replace('data-en="motion." data-tr="halinde bir zihin.">motion.','data-en="favorite variable." data-tr="merakla başlar.">favorite variable.')
               index=index.replace('</head>','<style>.hero h1{font-size:clamp(47px,5.7vw,83px)}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile{min-height:200px}.system-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.system-details div{padding:18px;border:1px solid #36525a;background:#173943;border-radius:4px}.system-details strong{display:block;font-size:1.2rem}.system-details small{color:#b4c8c7}@media(max-width:1000px){.tiles{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.tiles,.system-details{grid-template-columns:1fr}.hero h1{font-size:48px}}</style></head>',1)
               stamp=datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-              status=f'<section class="section" id="system"><div class="section-head"><div><p class="eyebrow">BEHIND THE PLAYGROUND</p><h2 data-en="How it works." data-tr="Nasıl çalışıyor?">How it works.</h2></div></div><div class="system-details"><div><small data-en="Published content" data-tr="Yayımlanmış içerik">Published content</small><strong>{len(posts)}</strong></div><div><small data-en="Content last fetched (UTC)" data-tr="Son içerik aktarımı (UTC)">Content last fetched (UTC)</small><strong>{stamp}</strong></div><div><small data-en="Scheduled sync" data-tr="Planlanan senkronizasyon">Scheduled sync</small><strong data-en="Hourly · :17" data-tr="Saatlik · :17">Hourly · :17</strong></div></div><p style="margin-top:18px;color:#b4c8c7">Notion API → Python → GitHub Actions → GitHub Pages. <span data-en="Built with AI assistance; automated AI processing is not enabled." data-tr="Yapay zekâ desteğiyle geliştirildi; otomatik AI işleme henüz aktif değil.">Built with AI assistance; automated AI processing is not enabled.</span></p><a class="tile-link" href="https://github.com/suedavadi-lab/suedavadi-lab.github.io/actions" data-en="View workflow runs ↗" data-tr="Otomasyon kayıtları ↗">View workflow runs ↗</a></section>\n    '
+              status=f'<section class="section" id="system"><div class="section-head"><div><p class="eyebrow">BEHIND THE PLAYGROUND</p><h2 data-en="How it works." data-tr="Bu site nasıl çalışıyor?">How it works.</h2></div></div><div class="system-details"><div><small data-en="Published content" data-tr="Yayındaki içerik sayısı">Published content</small><strong>{len(posts)}</strong></div><div><small data-en="Content last fetched (UTC)" data-tr="Notion verilerinin son alınma zamanı (UTC)">Content last fetched (UTC)</small><strong>{stamp}</strong></div><div><small data-en="Scheduled sync" data-tr="Güncelleme sıklığı">Scheduled sync</small><strong data-en="Hourly · :17" data-tr="Her saat, :17">Hourly · :17</strong></div></div><p style="margin-top:18px;color:#b4c8c7">Notion API → Python → GitHub Actions → GitHub Pages. <span data-en="Built with AI assistance; automated AI processing is not enabled." data-tr="Bu siteyi yapay zekâ desteğiyle geliştirdim. İçeriklerin yapay zekâyla otomatik işlenmesi henüz devrede değil.">Built with AI assistance; automated AI processing is not enabled.</span></p><a class="tile-link" href="https://github.com/suedavadi-lab/suedavadi-lab.github.io/actions" data-en="View workflow runs ↗" data-tr="Otomasyonun çalışma kayıtları ↗">View workflow runs ↗</a></section>\n    '
               index=index.replace('<section id="about"',status+'<section id="about"',1)
               index=index.replace(anchor,'<a href="library.html" data-en="Writing" data-tr="Yazılar">Writing</a>\n      '+anchor,1)
-              recent=''.join(card(p) for p in posts[:3]) or '<p data-en="No published posts yet." data-tr="Henüz yayınlanmış yazı yok.">No published posts yet.</p>'
-              section='<section id="writing" class="section"><div class="section-head"><div><p class="eyebrow">CONTENT LIBRARY</p><h2 data-en="Latest writing." data-tr="Son yazılar.">Latest writing.</h2></div><a class="tile-link" href="library.html" data-en="All writing ↗" data-tr="Tüm yazılar ↗">All writing ↗</a></div><div class="post-list">'+recent+'</div></section>\n    '
+              recent=''.join(card(p) for p in posts[:3]) or '<p data-en="No published posts yet." data-tr="Henüz burada yazı yok.">No published posts yet.</p>'
+              section='<section id="writing" class="section"><div class="section-head"><div><p class="eyebrow">CONTENT LIBRARY</p><h2 data-en="Latest writing." data-tr="Son yazılarım">Latest writing.</h2></div><a class="tile-link" href="library.html" data-en="All writing ↗" data-tr="Tüm yazılarım ↗">All writing ↗</a></div><div class="post-list">'+recent+'</div></section>\n    '
               index=index.replace('<section id="lab"',section+'<section id="lab"',1).replace('</head>',EXTRA+'</head>',1)
-              index=index.replace('This is version 1.0; automated publishing is a future experiment.','Content Library is built from approved Notion posts.').replace('Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.','İçerik kütüphanesi, onaylı Notion yazılarından oluşturulur.').replace('· v1.0','· v2.0')
+              index=index.replace('This is version 1.0; automated publishing is a future experiment.','Content Library is built from approved Notion posts.').replace('Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.','Notion’da hazırlayıp yayına onay verdiğim yazılar bu siteye otomatik aktarılıyor.').replace('· v1.0','· v2.2')
+              # Turkish editorial copy is adapted for natural language, not translated literally.
+              tr_copy = {
+                  "SUEDA VADI'NİN KİŞİSEL DİJİTAL ALANI": 'SUEDA VADI / KİŞİSEL KEŞİF ALANIM',
+                  'Biraz matematik, biraz sinema, bolca merak. Fikirleri keşfetmek, faydalı şeyler üretmek ve yol boyunca öğrenmek.': 'Matematikten sinemaya, finanstan yapay zekâya… Öğrendiklerimi, ürettiklerimi ve aklıma takılanları burada paylaşıyorum.',
+                  'Keşfetmeye başla': 'Bir göz at',
+                  'Yaratıcı düşün. Titizlikle kanıtla. Sürekli geliş.': 'Farklı düşün, kanıtın peşinden git, öğrenmeye devam et.',
+                  'Merakın görselleştirilmesi.': 'Merakın bir grafiği olsaydı…',
+                  'KOLEKSİYON': 'İLGİ ALANLARIM',
+                  'Bir fikrin peşinden git.': 'Nelerle ilgileniyorum?',
+                  'Farklı ilgi alanları. Tek bir meraklı zihin.': 'Merak ettiğim konuların sonu yok.',
+                  'Laboratuvar': 'Deneyler',
+                  'LABORATUVAR': 'DENEY ALANI',
+                  'Bir denklemle oyna.': 'Biraz matematik yapalım.',
+                  'Deney 001 · İnteraktif matematik': 'Deney 001 · Matematikle keşif',
+                  'PARABOL KEŞFİ': 'PARABOLLERLE OYNAYALIM',
+                  'Katsayıyı değiştir ve eğrinin nasıl tepki verdiğini gör. Matematiksel fikirleri somutlaştırmak için küçük bir örnek.': 'a katsayısını değiştir, grafiğin nasıl şekillendiğine bak. Matematiği sadece okumak yerine biraz da deneyelim.',
+                  'Deneyi sıfırla': 'Başa dön',
+                  'BU ALAN HAKKINDA': 'HAKKIMDA',
+                  'Gelişmeye devam eden bir alan.': 'Öğrenmeye ve üretmeye devam.',
+                  "Ben Sueda, matematik mezunu ve ODTÜ'de finansal matematik yüksek lisans öğrencisiyim. Bu alan; finans, veri, yapay zekâ, sinema ve öğrenme merakımı bir araya getiriyor.": 'Merhaba, ben Sueda. Matematik mezunuyum, ODTÜ’de finansal matematik alanında yüksek lisans yapıyorum. Finans, veri ve yapay zekâyla ilgileniyorum; bir yandan da sinemayı, kitapları, oyunları ve yeni şeyler öğrenmeyi seviyorum.',
+                  'Merakla üretildi. · v2.2': 'Merakla yaptım. · v2.2',
+                  'Yukarı dön ↑': 'Başa dön ↑',
+                  'Yapay zekâ desteği, HTML, CSS ve JavaScript ile geliştirildi. GitHub Pages üzerinde yayınlanıyor. Notion’da hazırlayıp yayına onay verdiğim yazılar bu siteye otomatik aktarılıyor.': 'Bu siteyi HTML, CSS ve JavaScript kullanarak yapay zekâ desteğiyle geliştirdim. GitHub Pages üzerinden yayımlıyorum. Notion’da hazırlayıp yayına onay verdiğim yazılar bu siteye otomatik aktarılıyor.',
+              }
+              for original, localized in tr_copy.items():
+                  index=index.replace('data-tr="'+original+'"','data-tr="'+esc(localized)+'"')
               (out/'index.html').write_text(index,encoding='utf-8')
               print(f'Build complete: {len(posts)} approved post(s). Drafts excluded. No Notion changes made.')
           
