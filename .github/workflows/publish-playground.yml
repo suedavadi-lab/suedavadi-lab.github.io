@@ -28,6 +28,7 @@ jobs:
           python3 - <<'PY'
           import os, json, urllib.request, urllib.error, urllib.parse, time, shutil, html, uuid, re
           from pathlib import Path
+          from html.parser import HTMLParser
           from datetime import datetime, timezone
           
           TOKEN = os.environ.get('NOTION_TOKEN', '')
@@ -201,6 +202,66 @@ jobs:
           
           EXTRA = '''<style>.reading{max-width:850px;margin:0 auto;padding:64px 24px 90px}.reading h1{font-size:clamp(2.3rem,6vw,4.2rem);line-height:1.1;margin:24px 0}.reading h2{font-size:2rem;margin:48px 0 20px}.reading h3{font-size:1.4rem}.reading p,.reading li{line-height:1.8}.reading a,.post-link{color:#efb294}.reading pre{overflow:auto;background:#0b2229;padding:20px;white-space:pre-wrap}.reading blockquote{border-left:3px solid #e6a58b;padding-left:18px}.post-list{display:grid;gap:14px}.post-card{padding:24px;border:1px solid #36525a;background:#173943;border-radius:6px}.post-card h3{margin:9px 0}.post-card p{margin:8px 0}.post-meta{font-size:.8rem;letter-spacing:.05em;color:#e6a58b}.reading hr{border:0;border-top:1px solid #36525a;margin:28px 0}.article-nav{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.language-link{border:1px solid #e6a58b;border-radius:4px;padding:8px 14px;text-decoration:none}.language-note{margin-top:40px;padding:16px 0;border-top:1px solid #36525a;color:#b4c8c7}.category-links{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}.category-links a{padding:6px 10px;border:1px solid #36525a;border-radius:4px}html[lang="en"] [data-content-lang="tr"],html[lang="tr"] [data-content-lang="en"]{display:none!important}.reading-language{display:flex;gap:6px}.reading-language button{background:transparent;border:1px solid #36525a;color:#b4c8c7;border-radius:20px;padding:6px 12px;cursor:pointer}.reading-language button[aria-pressed="true"]{background:#e6a58b;color:#102d35}</style>'''
           
+          SEARCH_CSS = """<style>.search-panel{margin:28px 0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:end}.search-panel label{display:grid;gap:7px;color:#b4c8c7;font-size:.85rem}.search-panel input,.search-panel select,.search-panel button{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;background:#102d35;color:#f5e9da;border:1px solid #547078;border-radius:5px;font:inherit}.search-panel button{cursor:pointer}.search-panel :focus-visible{outline:2px solid #e6a58b;outline-offset:3px}.search-panel [role=status]{grid-column:1/-1;font-size:.85rem;color:#b4c8c7;margin:0}.post-tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.post-tags span{font-size:.75rem;border:1px solid #547078;border-radius:20px;padding:4px 9px;color:#b4c8c7}[hidden]{display:none!important}@media(max-width:600px){.search-panel{grid-template-columns:1fr}.search-panel [role=status]{grid-column:auto}}</style>"""
+          
+          class SearchText(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.parts=[]
+              def handle_data(self, data):
+                  self.parts.append(data)
+          
+          def search_text(body):
+              parser=SearchText(); parser.feed(body); parser.close()
+              return ' '.join(' '.join(parser.parts).split())
+          
+          def search_panel():
+              return '<div class="search-panel" hidden><label for="post-search"><span '+bilingual('Find something to read','Bir şeyler ara')+'>Find something to read</span><input id="post-search" type="search" autocomplete="off"></label><label for="tag-filter"><span '+bilingual('Filter by tag','Etikete göre filtrele')+'>Filter by tag</span><select id="tag-filter"></select></label><button type="button" id="clear-search" '+bilingual('Clear','Temizle')+'>Clear</button><p role="status" aria-live="polite" id="search-status"></p></div>'
+          
+          SEARCH_JS = r"""(() => {
+            const panel = document.querySelector('.search-panel');
+            if (!panel) return;
+            const input = document.getElementById('post-search');
+            const select = document.getElementById('tag-filter');
+            const status = document.getElementById('search-status');
+            const normalize = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+            const groups = Array.from(document.querySelectorAll('.post-list[data-content-lang]'));
+            let activeLang;
+            function tags(card) { return JSON.parse(card.dataset.tags || '[]'); }
+            function apply() {
+              const lang = document.documentElement.lang === 'tr' ? 'tr' : 'en';
+              const group = groups.find(g => g.dataset.contentLang === lang);
+              if (!group) return;
+              const cards = Array.from(group.querySelectorAll('.post-card[data-search]'));
+              if (lang !== activeLang) {
+                const previous = select.value;
+                select.replaceChildren(new Option(lang === 'tr' ? 'Tüm etiketler' : 'All tags', ''));
+                const choices = [...new Set(cards.flatMap(tags))].sort((a,b) => a.localeCompare(b,lang));
+                choices.forEach(t => select.add(new Option(t,t)));
+                if (choices.includes(previous)) select.value = previous;
+                activeLang = lang;
+              }
+              input.placeholder = lang === 'tr' ? 'Başlık, içerik veya etiket…' : 'Title, text or tag…';
+              const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+              let shown = 0;
+              cards.forEach(card => {
+                const haystack = normalize(card.dataset.search);
+                const match = terms.every(t => haystack.includes(t)) && (!select.value || tags(card).includes(select.value));
+                card.hidden = !match;
+                if (match) shown++;
+              });
+              const filtering = terms.length > 0 || !!select.value;
+              status.textContent = !cards.length ? '' : shown === 0 ? (lang === 'tr' ? 'Aradığın şey burada yokmuş.' : 'Nothing matched that search.') : (lang === 'tr' ? `${shown} / ${cards.length} yazı` : `${shown} of ${cards.length} posts`);
+              if (!filtering && !cards.length) status.textContent = '';
+            }
+            input.addEventListener('input',apply);
+            select.addEventListener('change',apply);
+            document.getElementById('clear-search').addEventListener('click', () => { input.value=''; select.value=''; apply(); input.focus(); });
+            new MutationObserver(apply).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+            panel.hidden=false;
+            apply();
+          })();"""
+          
           def page(title, body, lang='en', prefix='', listing=False):
               nav_label='Yazılar' if lang=='tr' else 'Writing'
               home_label='Ana sayfa' if lang=='tr' else 'Home'
@@ -208,9 +269,11 @@ jobs:
               home_attrs=bilingual('Home','Ana sayfa') if listing else ''
               controls='<div class="reading-language" aria-label="Language"><button type="button" data-reading-lang="en" aria-pressed="true">EN</button><button type="button" data-reading-lang="tr" aria-pressed="false">TR</button></div>' if listing else ''
               script=f'<script src="{prefix}reading-language.js" data-listing="{"yes" if listing else "no"}" defer></script>'
+              search_head=SEARCH_CSS if 'class="search-panel"' in body else ''
+              search_script=f'<script src="{prefix}content-search.js" defer></script>' if search_head else ''
               math_head=MATH_HEAD if 'data-tex=' in body else MATH_HEAD[MATH_HEAD.index('<style>'):]
               math_script=f'<script src="{prefix}math-render.js" defer></script>' if 'data-tex=' in body else ''
-              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}{math_head}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html" {nav_attrs}>{nav_label}</a></nav>{controls}</header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html" {home_attrs}>{home_label}</a></footer>{script}{math_script}</body></html>'''
+              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}{math_head}{search_head}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html" {nav_attrs}>{nav_label}</a></nav>{controls}</header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html" {home_attrs}>{home_label}</a></footer>{script}{math_script}{search_script}</body></html>'''
           
           def language_groups(posts, card, limit=None, prefix=''):
               groups=[]
@@ -301,7 +364,7 @@ jobs:
                   pair=plain(q.get('Article Key', {}).get('rich_text', [])).strip().casefold()
                   source=(q.get('Original Language', {}).get('select') or {}).get('name','')
                   method=(q.get('Writing Method', {}).get('select') or {}).get('name','')
-                  posts.append(dict(id=ident,title=title,category=category,lang=lang,typ=typ,summary=plain(q['Summary']['rich_text']),featured=q['Featured']['checkbox'],date=date[:10],body=body,pair=pair,source=source,method=method))
+                  posts.append(dict(id=ident,title=title,category=category,lang=lang,typ=typ,summary=plain(q['Summary']['rich_text']),featured=q['Featured']['checkbox'],date=date[:10],body=body,pair=pair,source=source,method=method,tags=[t['name'] for t in q['Tags']['multi_select'] if t.get('name')]))
               pairs={}
               for p in posts:
                   if not p['pair']: continue
@@ -318,8 +381,15 @@ jobs:
               for name in ('index.html','style.css','script.js'): shutil.copyfile(name,out/name)
               (out/'reading-language.js').write_text(READING_JS,encoding='utf-8')
               (out/'math-render.js').write_text(MATH_JS,encoding='utf-8')
-              def card(p):
-                  return f'<article class="post-card"><div class="post-meta">{metadata(p)}</div><h3><a href="posts/{p["id"]}.html">{esc(p["title"])}</a></h3><p>{esc(p["summary"])}</p></article>'
+              (out/'content-search.js').write_text(SEARCH_JS,encoding='utf-8')
+              def card(p, searchable=True):
+                  attrs=''
+                  tag_html=''
+                  if searchable:
+                      content=' '.join([p['title'],p['summary'],p['category'],META_TR.get(p['category'],p['category']),p['typ'],META_TR.get(p['typ'],p['typ']),*p['tags'],search_text(p['body'])])
+                      attrs=f' data-search="{esc(content)}" data-tags="{esc(json.dumps(p["tags"],ensure_ascii=False))}"'
+                      if p['tags']: tag_html='<div class="post-tags">'+''.join(f'<span>{esc(t)}</span>' for t in p['tags'])+'</div>'
+                  return f'<article class="post-card"{attrs}><div class="post-meta">{metadata(p)}</div><h3><a href="posts/{p["id"]}.html">{esc(p["title"])}</a></h3><p>{esc(p["summary"])}</p>{tag_html}</article>'
               (out/'categories').mkdir(exist_ok=True)
               links=[]
               for s in SECTIONS:
@@ -330,12 +400,12 @@ jobs:
                   links.append(f'<a href="categories/{slug}.html" {bilingual(en_link,tr_link)}>{esc(en_link)}</a>')
                   listing=language_groups(selected,card,prefix='../')
                   extra=f'<p><a class="post-link" href="../index.html#lab" {bilingual("Try the mathematics experiment ↗","Matematik deneyini dene ↗")}>Try the mathematics experiment ↗</a></p>' if slug in ('numbers','projects') else ''
-                  body=f'<p class="eyebrow">{esc(symbol)}</p><h1 {bilingual(en,tr)}>{esc(en)}</h1><p {bilingual(desc,desc_tr)}>{esc(desc)}</p>{extra}{listing}'
+                  body=f'<p class="eyebrow">{esc(symbol)}</p><h1 {bilingual(en,tr)}>{esc(en)}</h1><p {bilingual(desc,desc_tr)}>{esc(desc)}</p>{extra}{search_panel()}{listing}'
                   (out/'categories'/f'{slug}.html').write_text(page(en,body,prefix='../',listing=True),encoding='utf-8')
               unknown=[p for p in posts if not any(p['category'] in s[5] for s in SECTIONS)]
               if unknown: raise SystemExit('Unmapped approved category. Update SECTIONS before publishing.')
               all_cards=language_groups(posts,card)
-              library=f'<p class="eyebrow" {bilingual("WRITING","YAZILAR")}>WRITING</p><h1 {bilingual("Things I’ve managed to put into words.","Yazıya dökebildiklerim.")}>Things I’ve managed to put into words.</h1><p {bilingual("Essays, notes, reviews and experiments","Yazılarım, notlarım, yorumlarım ve deneylerim.")}>Essays, notes, reviews and experiments</p><div class="category-links">{"".join(links)}</div>{all_cards}'
+              library=f'<p class="eyebrow" {bilingual("WRITING","YAZILAR")}>WRITING</p><h1 {bilingual("Things I’ve managed to put into words.","Yazıya dökebildiklerim.")}>Things I’ve managed to put into words.</h1><p {bilingual("Essays, notes, reviews and experiments","Yazılarım, notlarım, yorumlarım ve deneylerim.")}>Essays, notes, reviews and experiments</p><div class="category-links">{"".join(links)}</div>{search_panel()}{all_cards}'
               (out/'library.html').write_text(page('Content Library',library,listing=True),encoding='utf-8')
               for p in posts:
                   meta=f'<p class="eyebrow">{metadata(p)}</p>'
@@ -365,7 +435,7 @@ jobs:
               status=f'<section class="section" id="system"><div class="section-head"><div><p class="eyebrow">BEHIND THE PLAYGROUND</p><h2 data-en="How it works." data-tr="Bu site nasıl çalışıyor?">How it works.</h2></div></div><div class="system-details"><div><small data-en="Published content" data-tr="Yayındaki içerik sayısı">Published content</small><strong {bilingual(str(sum(p["lang"]=="EN" for p in posts)),str(sum(p["lang"]=="TR" for p in posts)))}>{sum(p["lang"]=="EN" for p in posts)}</strong></div><div><small data-en="Content last fetched (UTC)" data-tr="Notion verilerinin son alınma zamanı (UTC)">Content last fetched (UTC)</small><strong>{stamp}</strong></div><div><small data-en="Scheduled sync" data-tr="Güncelleme sıklığı">Scheduled sync</small><strong data-en="Hourly · :17" data-tr="Her saat, :17">Hourly · :17</strong></div></div><p style="margin-top:18px;color:#b4c8c7">Notion API → Python → GitHub Actions → GitHub Pages. <span data-en="Built with AI assistance; AI-assisted editing and translation are available on request." data-tr="Bu siteyi yapay zekâ desteğiyle geliştirdim. Yazılarımı istediğimde yapay zekâ ile düzenleyip çevirebiliyorum.">Built with AI assistance; AI-assisted editing and translation are available on request.</span></p><a class="tile-link" href="https://github.com/suedavadi-lab/suedavadi-lab.github.io/actions" data-en="View workflow runs ↗" data-tr="Otomasyonun çalışma kayıtları ↗">View workflow runs ↗</a></section>\n    '
               index=index.replace('<section id="about"',status+'<section id="about"',1)
               index=index.replace(anchor,'<a href="library.html" data-en="Writing" data-tr="Yazılar">Writing</a>\n      '+anchor,1)
-              recent=language_groups(posts,card,limit=3)
+              recent=language_groups(posts,lambda p: card(p,False),limit=3)
               section='<section id="writing" class="section"><div class="section-head"><div><p class="eyebrow" data-en="CONTENT LIBRARY" data-tr="YAZILAR">CONTENT LIBRARY</p><h2 data-en="Latest writing." data-tr="Son yazılarım">Latest writing.</h2></div><a class="tile-link" href="library.html" data-en="All writing ↗" data-tr="Tüm yazılarım ↗">All writing ↗</a></div>'+recent+'</section>\n    '
               index=index.replace('<section id="lab"',section+'<section id="lab"',1).replace('</head>',EXTRA+'</head>',1)
               index=index.replace('This is version 1.0; automated publishing is a future experiment.','Content Library is built from approved Notion posts.').replace('Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.','Notion’da hazırlayıp yayına onay verdiğim yazılar bu siteye otomatik aktarılıyor.').replace('· v1.0','· v2.3.1')
@@ -396,7 +466,7 @@ jobs:
               for original, localized in tr_copy.items():
                   index=index.replace('data-tr="'+original+'"','data-tr="'+esc(localized)+'"')
               # Apply the approved editorial voice to static interface text only.
-              voice_copy = {'A PERSONAL SPACE BY SUEDA VADI': ('SUEDA VADI / DIGITAL PLAYGROUND', 'SUEDA VADI / DIGITAL PLAYGROUND'), 'Curiosity is my': ('My mind is a little', 'Kafamın içi biraz'), 'favorite variable.': ('overcrowded.', 'kalabalık.'), 'A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way.': ('Mathematics, finance, AI, films, books, games, and things that have absolutely nothing to do with any of them.', 'Matematik, finans, yapay zekâ, filmler, kitaplar, oyunlar ve bunlarla hiçbir alakası olmayan şeyler.'), 'Think creatively. Prove rigorously. Evolve continuously.': ('I thought putting everything into categories might help me keep it under control. An optimistic assumption.', 'Hepsini kategorilere ayırarak kontrol altına alabileceğimi düşündüm. İyimser bir yaklaşım.'), 'Explore the playground': ('Have a look', 'Bir göz at'), 'Curiosity, visualized.': ('If curiosity had a graph…', 'Merakın bir grafiği olsaydı…'), 'Follow an idea.': ('Things I’m into.', 'Nelerle ilgileniyorum?'), 'Different interests. One curious mind.': ('The categories are an attempt at order.', 'Kategoriler biraz düzen sağlama çabası.'), 'THE COLLECTION': ('THE COLLECTION', 'İLGİ ALANLARIM'), 'Latest writing.': ('Things I’ve managed to put into words.', 'Yazıya dökebildiklerim.'), 'All writing ↗': ('All writing ↗', 'Tüm yazılar ↗'), 'The lab': ('The lab', 'Deneyler'), 'Play with an equation.': ('Let’s get our hands a little dirty.', 'Biraz da ellerimizi kirletelim.'), 'THE LAB': ('THE LAB', 'DENEY ALANI'), 'Experiment 001 · Interactive mathematics': ('Experiment 001 · Interactive mathematics', 'Deney 001 · İnteraktif matematik'), 'QUADRATIC EXPLORER': ('QUADRATIC EXPLORER', 'PARABOLLER'), 'Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible.': ('Change the coefficient a and see what happens to the graph.', 'a katsayısını değiştir, grafiğin nasıl şekillendiğine bak.'), 'Reset experiment': ('Reset', 'Başa dön'), 'How it works.': ('What happens behind the scenes?', 'Perde arkasında neler oluyor?'), 'Built with AI assistance; AI-assisted editing and translation are available on request.': ('I built this with AI assistance. My thoughts are my own; I use AI for editing and translation when I choose to.', 'Bu siteyi yapay zekâ desteğiyle geliştirdim. Düşünceler bana ait; düzenleme ve çeviri için istediğimde yapay zekâdan yardım alıyorum.'), 'ABOUT THE PLAYGROUND': ('ABOUT ME', 'HAKKIMDA'), 'A work in progress.': ('I think I play quite a few different characters.', 'Kendi içimde birçok karakteri oynayan biriyim bence.'), "I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning.": ("I have a degree in mathematics and I'm doing a master's in financial mathematics at METU. I work with finance, data and AI. That's the relatively easy part of introducing myself.", "Matematik mezunuyum, ODTÜ'de finansal matematik üzerine yüksek lisans yapıyorum. Finans, veri ve yapay zekâyla uğraşıyorum. Bunlar kendimi tanıtmanın nispeten kolay kısmı."), 'Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. Content Library is built from approved Notion posts.': ('The rest depends on which day you ask. One day I might find myself creative, energetic and good at solving problems; the next I might be thinking about how quickly I lose interest in things.', 'Geri kalan kısmı ise hangi gün sorduğunuza bağlı. Bir gün kendimi yaratıcı, enerjik ve çözüm odaklı bulurken ertesi gün ne kadar maymun iştahlı olduğumu düşünüyor olabilirim.'), 'Made of curiosity. · v2.3.1': ('An ongoing experiment. · v2.5', 'Denemeye devam. · v2.5'), 'Back to top ↑': ('Back to top ↑', 'Başa dön ↑')}
+              voice_copy = {'A PERSONAL SPACE BY SUEDA VADI': ('SUEDA VADI / DIGITAL PLAYGROUND', 'SUEDA VADI / DIGITAL PLAYGROUND'), 'Curiosity is my': ('My mind is a little', 'Kafamın içi biraz'), 'favorite variable.': ('overcrowded.', 'kalabalık.'), 'A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way.': ('Mathematics, finance, AI, films, books, games, and things that have absolutely nothing to do with any of them.', 'Matematik, finans, yapay zekâ, filmler, kitaplar, oyunlar ve bunlarla hiçbir alakası olmayan şeyler.'), 'Think creatively. Prove rigorously. Evolve continuously.': ('I thought putting everything into categories might help me keep it under control. An optimistic assumption.', 'Hepsini kategorilere ayırarak kontrol altına alabileceğimi düşündüm. İyimser bir yaklaşım.'), 'Explore the playground': ('Have a look', 'Bir göz at'), 'Curiosity, visualized.': ('If curiosity had a graph…', 'Merakın bir grafiği olsaydı…'), 'Follow an idea.': ('Things I’m into.', 'Nelerle ilgileniyorum?'), 'Different interests. One curious mind.': ('The categories are an attempt at order.', 'Kategoriler biraz düzen sağlama çabası.'), 'THE COLLECTION': ('THE COLLECTION', 'İLGİ ALANLARIM'), 'Latest writing.': ('Things I’ve managed to put into words.', 'Yazıya dökebildiklerim.'), 'All writing ↗': ('All writing ↗', 'Tüm yazılar ↗'), 'The lab': ('The lab', 'Deneyler'), 'Play with an equation.': ('Let’s get our hands a little dirty.', 'Biraz da ellerimizi kirletelim.'), 'THE LAB': ('THE LAB', 'DENEY ALANI'), 'Experiment 001 · Interactive mathematics': ('Experiment 001 · Interactive mathematics', 'Deney 001 · İnteraktif matematik'), 'QUADRATIC EXPLORER': ('QUADRATIC EXPLORER', 'PARABOLLER'), 'Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible.': ('Change the coefficient a and see what happens to the graph.', 'a katsayısını değiştir, grafiğin nasıl şekillendiğine bak.'), 'Reset experiment': ('Reset', 'Başa dön'), 'How it works.': ('What happens behind the scenes?', 'Perde arkasında neler oluyor?'), 'Built with AI assistance; AI-assisted editing and translation are available on request.': ('I built this with AI assistance. My thoughts are my own; I use AI for editing and translation when I choose to.', 'Bu siteyi yapay zekâ desteğiyle geliştirdim. Düşünceler bana ait; düzenleme ve çeviri için istediğimde yapay zekâdan yardım alıyorum.'), 'ABOUT THE PLAYGROUND': ('ABOUT ME', 'HAKKIMDA'), 'A work in progress.': ('I think I play quite a few different characters.', 'Kendi içimde birçok karakteri oynayan biriyim bence.'), "I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning.": ("I have a degree in mathematics and I'm doing a master's in financial mathematics at METU. I work with finance, data and AI. That's the relatively easy part of introducing myself.", "Matematik mezunuyum, ODTÜ'de finansal matematik üzerine yüksek lisans yapıyorum. Finans, veri ve yapay zekâyla uğraşıyorum. Bunlar kendimi tanıtmanın nispeten kolay kısmı."), 'Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. Content Library is built from approved Notion posts.': ('The rest depends on which day you ask. One day I might find myself creative, energetic and good at solving problems; the next I might be thinking about how quickly I lose interest in things.', 'Geri kalan kısmı ise hangi gün sorduğunuza bağlı. Bir gün kendimi yaratıcı, enerjik ve çözüm odaklı bulurken ertesi gün ne kadar maymun iştahlı olduğumu düşünüyor olabilirim.'), 'Made of curiosity. · v2.3.1': ('An ongoing experiment. · v2.6', 'Denemeye devam. · v2.6'), 'Back to top ↑': ('Back to top ↑', 'Başa dön ↑')}
               import re
               def localize_node(match):
                   en = html.unescape(match.group(1))
