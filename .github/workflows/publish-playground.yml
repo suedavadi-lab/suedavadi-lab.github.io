@@ -1,6 +1,8 @@
 name: Publish Digital Playground
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
 
 concurrency:
   group: pages
