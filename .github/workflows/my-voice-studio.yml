@@ -1,5 +1,7 @@
 name: My Voice Studio
 on:
+  schedule:
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       task:
@@ -27,7 +29,7 @@ jobs:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           WRITING_DNA: ${{ secrets.WRITING_DNA }}
-          TASK: ${{ inputs.task }}
+          TASK: ${{ github.event_name == 'schedule' && 'prepare' || inputs.task }}
         run: |
           python3 - <<'PY'
           import os, json, urllib.request, urllib.error, urllib.parse, time, uuid
@@ -131,12 +133,30 @@ jobs:
               if mode=='Translate Only' and out['source_edit'].strip(): raise SystemExit('Unexpected editing suggestion in Translate Only mode.')
 
           def prepare(sid):
-              if not os.environ.get('OPENAI_API_KEY'): raise SystemExit('Missing OPENAI_API_KEY. Setup does not require it; prepare does.')
               all_rows=[p for p in pages('POST',f'data_sources/{sid}/query') if not p.get('archived') and not p.get('in_trash')]
               candidates=[p for p in all_rows if sel(p['properties'],'Status')=='Draft' and sel(p['properties'],'AI Request')=='Requested']
               if not candidates: print('No requested drafts. No API usage.'); return
-              p=candidates[0]; pid=str(uuid.UUID(p['id'])); q=p['properties']; lang=sel(q,'Language'); mode=sel(q,'AI Mode'); category=sel(q,'Category'); typ=sel(q,'Content Type'); title=plain(q['Title']['title']).strip()
-              if mode=='No AI': print('No AI mode: no request sent. Remove the Requested selection.'); return
+              # Oldest requested draft first; do not retry Review Required or Processing.
+              p=min(candidates,key=lambda row:(row['last_edited_time'],row['id']))
+              pid=str(uuid.UUID(p['id']))
+              if not os.environ.get('OPENAI_API_KEY'): raise SystemExit('Missing OPENAI_API_KEY; restore the secret before processing.')
+              try:
+                  process_one(sid,all_rows,p)
+              except (SystemExit, Exception):
+                  # Do not reset a failed draft to Requested: that could spend credits twice.
+                  # Avoid overriding a request/status the author changed during the run.
+                  try:
+                      latest=api('GET','pages/'+pid)
+                      state=sel(latest['properties'],'AI Request')
+                      if not latest.get('archived') and not latest.get('in_trash') and sel(latest['properties'],'Status')=='Draft' and (state=='Processing' or (state=='Requested' and latest['last_edited_time']==p['last_edited_time'])):
+                          api('PATCH','pages/'+pid,{'properties':{'AI Request':select('Review Required')}})
+                  except (SystemExit, Exception):
+                      print('Could not mark Review Required. Inspect Notion and the workflow before retrying.')
+                  raise
+
+          def process_one(sid,all_rows,p):
+              pid=str(uuid.UUID(p['id'])); q=p['properties']; lang=sel(q,'Language'); mode=sel(q,'AI Mode'); category=sel(q,'Category'); typ=sel(q,'Content Type'); title=plain(q['Title']['title']).strip()
+              if mode=='No AI': raise SystemExit('No AI mode: no request sent. Clear AI Request or change AI Mode.')
               if not title or lang not in ('TR','EN') or mode not in MODES or not category or not typ: raise SystemExit('Fill Title, Language, Category, Content Type and AI Mode first.')
               if sel(q,'Writing Method')=='AI-Assisted Translation' or sel(q,'Original Language') not in ('',lang): raise SystemExit('Only the original draft may request AI.')
               pair=rtval(q,'Article Key').strip() or 'article-'+uuid.UUID(pid).hex
