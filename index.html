@@ -1,53 +1,74 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sueda Vadi | Digital Playground</title>
-
-    <style>
-        body {
-            background: #102D35;
-            color: #F5E9DA;
-            font-family: Arial, sans-serif;
-            min-height: 100vh;
-            display: grid;
-            place-items: center;
-            margin: 0;
-        }
-
-        main {
-            padding: 30px;
-            max-width: 650px;
-        }
-
-        h1 {
-            font-size: 48px;
-        }
-
-        .accent {
-            color: #D99B83;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sueda Vadi's Digital Playground: mathematics, finance, data, AI, cinema and creative exploration.">
+  <meta name="theme-color" content="#102d35">
+  <title>Sueda Vadi — Digital Playground</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
-
 <body>
-    <main>
-        <p class="accent">SUEDA VADI / DIGITAL PLAYGROUND</p>
-
-        <h1>A Mind in Motion.</h1>
-
-        <h2 class="accent">
-            Where curiosity becomes creation.
-        </h2>
-
-        <p>
-            Mathematics, finance, data, AI, cinema,
-            creativity and everything in between.
-        </p>
-
-        <p>Always learning. Always building.</p>
-    </main>
+  <a class="skip" href="#main" data-en="Skip to content" data-tr="İçeriğe geç">Skip to content</a>
+  <header class="shell topbar">
+    <a class="brand" href="#home" aria-label="Digital Playground home"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a>
+    <nav aria-label="Main navigation">
+      <a href="#explore" data-en="Explore" data-tr="Keşfet">Explore</a>
+      <a href="#lab" data-en="The lab" data-tr="Laboratuvar">The lab</a>
+      <a href="#about" data-en="About" data-tr="Hakkımda">About</a>
+    </nav>
+    <div class="language" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="tr" aria-pressed="false">TR</button></div>
+  </header>
+  <main class="shell" id="main">
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span><span data-en="A PERSONAL SPACE BY SUEDA VADI" data-tr="SUEDA VADI'NİN KİŞİSEL DİJİTAL ALANI">A PERSONAL SPACE BY SUEDA VADI</span></p>
+        <h1><span data-en="A mind in" data-tr="Sürekli hareket">A mind in</span><br><em data-en="motion." data-tr="halinde bir zihin.">motion.</em></h1>
+        <p class="hero-text" data-en="A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way." data-tr="Biraz matematik, biraz sinema, bolca merak. Fikirleri keşfetmek, faydalı şeyler üretmek ve yol boyunca öğrenmek.">A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way.</p>
+        <a class="primary" href="#explore"><span data-en="Explore the playground" data-tr="Keşfetmeye başla">Explore the playground</span><span aria-hidden="true">↘</span></a>
+        <p class="motto" data-en="Think creatively. Prove rigorously. Evolve continuously." data-tr="Yaratıcı düşün. Titizlikle kanıtla. Sürekli geliş.">Think creatively. Prove rigorously. Evolve continuously.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 520 420" xmlns="http://www.w3.org/2000/svg">
+          <defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#b8c6c4" stroke-opacity=".12"/></pattern><linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dc9a80"/><stop offset="1" stop-color="#873d49"/></linearGradient></defs>
+          <rect x="25" y="25" width="470" height="370" rx="4" fill="url(#grid)"/>
+          <circle cx="266" cy="203" r="133" fill="none" stroke="#b7cbc4" stroke-opacity=".24" stroke-dasharray="3 8"/>
+          <circle cx="266" cy="203" r="92" fill="none" stroke="#b7cbc4" stroke-opacity=".18"/>
+          <path d="M10 304 C 121 304 135 70 240 146 S 402 328 511 99 L511 149 C402 370 330 280 238 195 S128 362 10 339Z" fill="url(#ribbon)" opacity=".87"/>
+          <path d="M10 304 C121 304 135 70 240 146 S402 328 511 99" fill="none" stroke="#efb294" stroke-width="2"/>
+          <path d="M20 169 C102 77 164 330 268 258 S386 59 506 173" fill="none" stroke="#8eb4ae" stroke-width="1.5"/>
+          <circle cx="240" cy="146" r="5" fill="#f6e7d5"/><circle cx="268" cy="258" r="4" fill="#8eb4ae"/>
+          <text x="43" y="63" fill="#e0ad96" font-family="Georgia,serif" font-size="27" font-style="italic">∫ f(x) dx</text>
+          <text x="384" y="367" fill="#e0ad96" font-family="Georgia,serif" font-size="21" font-style="italic">∞</text>
+          <text x="42" y="368" fill="#a8bcba" font-family="monospace" font-size="10" letter-spacing="2">QUESTION / CREATE / REPEAT</text>
+        </svg>
+        <div class="art-caption"><span>FIG. 01</span><span data-en="Curiosity, visualized." data-tr="Merakın görselleştirilmesi.">Curiosity, visualized.</span></div>
+      </div>
+    </section>
+    <section id="explore" class="section">
+      <div class="section-head"><div><p class="eyebrow">01 / <span data-en="THE COLLECTION" data-tr="KOLEKSİYON">THE COLLECTION</span></p><h2 data-en="Follow an idea." data-tr="Bir fikrin peşinden git.">Follow an idea.</h2></div><p data-en="Different interests. One curious mind." data-tr="Farklı ilgi alanları. Tek bir meraklı zihin.">Different interests. One curious mind.</p></div>
+      <div class="tiles">
+        <article class="tile coral"><span class="tile-number">01 / ∑</span><h3>Beyond Numbers</h3><p data-en="Mathematics, finance, data and the stories behind them." data-tr="Matematik, finans, veri ve onların ardındaki hikâyeler.">Mathematics, finance, data and the stories behind them.</p><span class="small-tag" data-en="Writing planned" data-tr="Yazılar planlanıyor">Writing planned</span></article>
+        <article class="tile"><span class="tile-number">02 / { }</span><h3>AI Lab</h3><p data-en="Experiments with AI, automation and creative problem-solving." data-tr="Yapay zekâ, otomasyon ve yaratıcı problem çözme deneyleri.">Experiments with AI, automation and creative problem-solving.</p><a class="tile-link" href="#lab" data-en="Try the first experiment ↘" data-tr="İlk deneyi keşfet ↘">Try the first experiment ↘</a></article>
+        <article class="tile"><span class="tile-number">03 / ▷</span><h3>After the Credits</h3><p data-en="Cinema, TV and the stories that stay with us." data-tr="Sinema, diziler ve aklımızda kalan hikâyeler.">Cinema, TV and the stories that stay with us.</p><span class="small-tag" data-en="Writing planned" data-tr="Yazılar planlanıyor">Writing planned</span></article>
+        <article class="tile"><span class="tile-number">04 / ✳</span><h3>Life Unscripted</h3><p data-en="Observations on life, creativity and everything in between." data-tr="Hayat, yaratıcılık ve aradaki her şey üzerine düşünceler.">Observations on life, creativity and everything in between.</p><span class="small-tag" data-en="Writing planned" data-tr="Yazılar planlanıyor">Writing planned</span></article>
+        <article class="tile"><span class="tile-number">05 / ⌘</span><h3>Things I Build</h3><p data-en="Small tools, interactive ideas and practical experiments." data-tr="Küçük araçlar, interaktif fikirler ve pratik deneyler.">Small tools, interactive ideas and practical experiments.</p><a class="tile-link" href="#lab" data-en="Visit the playground ↘" data-tr="Deney alanına git ↘">Visit the playground ↘</a></article>
+        <article class="tile sage"><span class="tile-number">06 / ∞</span><h3>Learning in Public</h3><p data-en="An evolving collection of questions, lessons and discoveries." data-tr="Sorular, öğrenilenler ve keşiflerden oluşan gelişen bir koleksiyon.">An evolving collection of questions, lessons and discoveries.</p><span class="small-tag" data-en="In development" data-tr="Geliştirme aşamasında">In development</span></article>
+      </div>
+    </section>
+    <section id="lab" class="section">
+      <div class="section-head"><div><p class="eyebrow">02 / <span data-en="THE LAB" data-tr="LABORATUVAR">THE LAB</span></p><h2 data-en="Play with an equation." data-tr="Bir denklemle oyna.">Play with an equation.</h2></div><p data-en="Experiment 001 · Interactive mathematics" data-tr="Deney 001 · İnteraktif matematik">Experiment 001 · Interactive mathematics</p></div>
+      <div class="experiment">
+        <div class="experiment-controls"><p class="eyebrow" data-en="QUADRATIC EXPLORER" data-tr="PARABOL KEŞFİ">QUADRATIC EXPLORER</p><h3 id="equation">f(x) = 1.0x²</h3><p data-en="Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible." data-tr="Katsayıyı değiştir ve eğrinin nasıl tepki verdiğini gör. Matematiksel fikirleri somutlaştırmak için küçük bir örnek.">Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible.</p><label for="coefficient"><span data-en="Coefficient a" data-tr="a katsayısı">Coefficient a</span><output id="a-value" for="coefficient">1.0</output></label><input type="range" id="coefficient" min="-2" max="2" value="1" step="0.1"><div class="range-labels"><span>−2</span><span>0</span><span>2</span></div><button class="outline" id="reset" type="button" data-en="Reset experiment" data-tr="Deneyi sıfırla">Reset experiment</button></div>
+        <div class="plot"><svg id="graph" viewBox="0 0 420 260" role="img" aria-label="Graph of a quadratic function"><defs><clipPath id="plot-clip"><rect x="28" y="16" width="364" height="228"/></clipPath></defs><g id="grid-lines"></g><path id="curve" clip-path="url(#plot-clip)" fill="none" stroke="#eea68a" stroke-width="3" stroke-linecap="round"/><circle cx="210" cy="130" r="3.5" fill="#f2e8db"/></svg></div>
+      </div>
+    </section>
+    <section id="about" class="section about">
+      <div><p class="eyebrow">03 / <span data-en="ABOUT THE PLAYGROUND" data-tr="BU ALAN HAKKINDA">ABOUT THE PLAYGROUND</span></p><h2 data-en="A work in progress." data-tr="Gelişmeye devam eden bir alan.">A work in progress.</h2></div>
+      <div><p data-en="I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning." data-tr="Ben Sueda, matematik mezunu ve ODTÜ'de finansal matematik yüksek lisans öğrencisiyim. Bu alan; finans, veri, yapay zekâ, sinema ve öğrenme merakımı bir araya getiriyor.">I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning.</p><p data-en="Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. This is version 1.0; automated publishing is a future experiment." data-tr="Yapay zekâ desteği, HTML, CSS ve JavaScript ile geliştirildi. GitHub Pages üzerinde yayınlanıyor. Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.">Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. This is version 1.0; automated publishing is a future experiment.</p><div class="socials"><a href="https://www.linkedin.com/in/sueda-vadi/">LinkedIn ↗</a><a href="https://github.com/suedavadi-lab/suedavadi-lab.github.io">Source code ↗</a></div></div>
+    </section>
+  </main>
+  <footer class="shell footer"><span>© <span id="year">2026</span> Sueda Vadi</span><span data-en="Made of curiosity. · v1.0" data-tr="Merakla üretildi. · v1.0">Made of curiosity. · v1.0</span><a href="#home" data-en="Back to top ↑" data-tr="Yukarı dön ↑">Back to top ↑</a></footer>
 </body>
 </html>
