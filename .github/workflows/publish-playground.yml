@@ -1,12 +1,43 @@
-# v2.8 refactor — migration
-This archive contains only new scripts and two replacement workflows. No tokens, private manuscripts or private Writing DNA. Existing root index.html, style.css, script.js and setup workflows are required and must remain unchanged.
+name: Publish Digital Playground
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
 
-Recommended browser-only migration:
-1. Create branch refactor-v2-8 from main. Upload the complete scripts/ folder with all nested assets to the branch; confirm paths match archive (not nested under an extra folder).
-2. Replace .github/workflows/publish-playground.yml and .github/workflows/my-voice-studio.yml on that branch using github.dev or GitHub web editor. Do not add extra copies with new names. Commit and review diff; merge into main via PR. Existing workflows only run their jobs on main.
-3. Run Publish Digital Playground manually, check green deploy, compare homepage, categories, library, language switch and search. AI assistant source is unchanged; do not run prepare just for testing unless an intended Draft is Requested. Check next scheduled run.
-4. Rollback: revert the merge/commit if needed, then rerun publication. Existing root assets/setup workflows must remain.
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
-Offline validation: Python compile and workflow YAML parse passed. Old/new build output compared with mocked Notion API: 18 equal files (timestamp normalized), two approved bilingual posts and a draft excluded, sample formula. AI script extracted byte-for-byte from previous workflow. No live Notion or browser checks performed. No schedule/permissions changes except AI workflow now needs checkout with read-only contents permission.
+permissions: {}
 
-Files: scripts/build_site.py orchestrates; notion_reader.py reads approved pages; content_renderer.py renders rich blocks/media; site_copy.py stores bilingual editorial strings and category copy; site_ui.py handles page layout; assets/ contains search, reading language, math rendering, reading/search/responsive CSS; ai_writer.py processes AI requests. Some legacy homepage CSS and copy remain inline in build_site.py; move later if useful. The existing root style.css and script.js are still the base homepage assets.
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build website from approved Notion content
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python3 scripts/build_site.py
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
