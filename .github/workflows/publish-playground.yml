@@ -26,7 +26,7 @@ jobs:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
         run: |
           python3 - <<'PY'
-          import os, json, urllib.request, urllib.error, urllib.parse, time, shutil, html, uuid
+          import os, json, urllib.request, urllib.error, urllib.parse, time, shutil, html, uuid, re
           from pathlib import Path
           from datetime import datetime, timezone
           
@@ -72,6 +72,9 @@ jobs:
           def rich(parts):
               output = []
               for p in parts:
+                  if p.get('type') == 'equation':
+                      output.append(math_markup(p.get('equation', {}).get('expression', ''), False))
+                      continue
                   value = esc(p.get('plain_text', '')).replace('\n', '<br>')
                   for flag, tag in [('code', 'code'), ('bold', 'strong'), ('italic', 'em'), ('strikethrough', 's'), ('underline', 'u')]:
                       if p.get('annotations', {}).get(flag):
@@ -82,12 +85,99 @@ jobs:
                   output.append(value)
               return ''.join(output)
           
-          def render_blocks(blocks):
+          # Only approved pages reach these functions. Never publish signed Notion URLs.
+          ASSET_DIR = Path('_site/assets/media')
+          MAX_FILE_BYTES = 15 * 1024 * 1024
+          MAX_TOTAL_BYTES = 150 * 1024 * 1024
+          media_bytes = 0
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          
+          media_opener = urllib.request.build_opener(NoRedirect())
+          
+          def math_markup(expression, display):
+              tag = 'div' if display else 'span'
+              mode = 'block' if display else 'inline'
+              return f'<{tag} class="tex-{mode}" data-tex="{esc(expression)}">{esc(expression)}</{tag}>'
+          
+          def safe_hosted_url(url):
+              u = urllib.parse.urlsplit(url)
+              host = u.hostname or ''
+              # Notion supplies signed URLs; restrict outbound downloads to its known storage hosts.
+              aws = re.fullmatch(r'(?:[a-z0-9.-]+\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com', host)
+              notion = host in {'secure.notion-static.com', 'prod-files-secure.s3.us-west-2.amazonaws.com', 'file.notion.so', 'files.notion.so'}
+              return u.scheme == 'https' and not u.username and not u.password and u.port in (None,443) and bool(aws or notion)
+          
+          def media_extension(data, kind):
+              if data.startswith(b'%PDF-') and kind != 'image': return 'pdf'
+              if kind == 'pdf': return None
+              if data.startswith(b'\x89PNG\r\n\x1a\n'): return 'png'
+              if data.startswith(b'\xff\xd8\xff'): return 'jpg'
+              if data[:6] in (b'GIF87a', b'GIF89a'): return 'gif'
+              if data[:4] == b'RIFF' and data[8:12] == b'WEBP': return 'webp'
+              return None
+          
+          def download_media(url, ident, kind):
+              global media_bytes
+              if not safe_hosted_url(url):
+                  raise SystemExit('Unsupported Notion storage host. No file was published.')
+              try:
+                  # No Notion token, cookies or other credentials sent to storage hosts.
+                  with media_opener.open(urllib.request.Request(url), timeout=30) as response:
+                      data = response.read(MAX_FILE_BYTES+1)
+              except (OSError, ValueError):
+                  raise SystemExit('Notion media download failed. Check the attachment and retry.') from None
+              if len(data) > MAX_FILE_BYTES or media_bytes + len(data) > MAX_TOTAL_BYTES:
+                  raise SystemExit('Media limit exceeded (15 MiB/file or 150 MiB/build). Reduce file size.')
+              ext = media_extension(data, kind)
+              if not ext:
+                  raise SystemExit('Unsupported or invalid media. Use PNG, JPEG, GIF, WebP or PDF.')
+              name = f'{uuid.UUID(ident).hex}.{ext}'
+              ASSET_DIR.mkdir(parents=True, exist_ok=True)
+              (ASSET_DIR/name).write_bytes(data)
+              media_bytes += len(data)
+              return f'../assets/media/{name}', ext
+          
+          def render_media(block, lang):
+              kind = block['type']; data = block[kind]
+              caption = rich(data.get('caption', []))
+              alt = plain(data.get('caption', [])) or ('Yazı görseli' if lang == 'TR' else 'Article illustration')
+              if data.get('type') == 'external':
+                  url = data.get('external', {}).get('url', '')
+                  u = urllib.parse.urlsplit(url)
+                  if u.scheme != 'https' or not u.hostname or u.username or u.password:
+                      raise SystemExit('External media must use a public HTTPS link.')
+                  # External files are links only; do not download arbitrary user-provided URLs.
+                  label = 'Dış bağlantıyı aç' if lang == 'TR' else 'Open external attachment'
+                  content = f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{label} ↗</a>'
+              elif data.get('type') == 'file':
+                  url = data.get('file', {}).get('url', '')
+                  path, ext = download_media(url, block['id'], kind)
+                  if ext == 'pdf':
+                      label = 'PDF’yi aç' if lang == 'TR' else 'Open PDF'
+                      dl = 'İndir' if lang == 'TR' else 'Download'
+                      content = f'<div class="pdf-card"><a href="{path}" target="_blank" rel="noopener noreferrer">{label} ↗</a><a href="{path}" download>{dl} ↓</a></div>'
+                  else:
+                      content = f'<img src="{path}" alt="{esc(alt)}" loading="lazy" decoding="async">'
+              else:
+                  raise SystemExit('Unsupported attachment. Upload the file directly to Notion.')
+              return '<figure class="article-media">'+content+(f'<figcaption>{caption}</figcaption>' if caption else '')+'</figure>'
+          
+          MATH_HEAD = '''<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script><style>.article-media{margin:28px 0}.article-media img{max-width:100%;height:auto;border-radius:6px;display:block;margin:auto}.article-media figcaption{font-size:.85rem;color:#b4c8c7;margin-top:10px;text-align:center}.pdf-card{display:flex;gap:20px;flex-wrap:wrap;padding:20px;background:#173943;border:1px solid #36525a;border-radius:6px}.tex-block{overflow-x:auto;padding:14px 0;margin:16px 0}.tex-inline{white-space:normal}</style>'''
+          MATH_JS = """document.querySelectorAll('[data-tex]').forEach(el => {
+            if (window.katex) {
+              try { window.katex.render(el.dataset.tex, el, {displayMode: el.classList.contains('tex-block'), throwOnError: false, trust: false, maxExpand: 500, maxSize: 20}); } catch (_) { el.textContent = el.dataset.tex; }
+            }
+          });"""
+          
+          def render_blocks(blocks, lang='EN'):
               out, current_list = [], None
               for block in blocks:
                   kind = block['type']; data = block.get(kind, {})
                   # Fail safely instead of silently exposing linked pages or losing content.
-                  if kind not in {'paragraph', 'heading_1', 'heading_2', 'heading_3', 'quote', 'bulleted_list_item', 'numbered_list_item', 'code', 'divider', 'equation', 'callout'}:
+                  if kind not in {'paragraph', 'heading_1', 'heading_2', 'heading_3', 'quote', 'bulleted_list_item', 'numbered_list_item', 'code', 'divider', 'equation', 'callout', 'image', 'pdf', 'file'}:
                       raise SystemExit(f'Unsupported Notion block: {kind}. Keep this page Draft until support is added.')
                   if block.get('has_children') and kind not in {'bulleted_list_item', 'numbered_list_item', 'callout', 'paragraph', 'quote'}:
                       raise SystemExit('Unsupported nested block. Keep this page Draft.')
@@ -97,11 +187,12 @@ jobs:
                   if tag and tag != current_list:
                       out.append(f'<{tag}>'); current_list = tag
                   content = rich(data.get('rich_text', []))
-                  children = render_blocks(paginate('GET', f"blocks/{block['id']}/children")) if block.get('has_children') else ''
+                  children = render_blocks(paginate('GET', f"blocks/{block['id']}/children"), lang) if block.get('has_children') else ''
                   if tag: out.append(f'<li>{content}{children}</li>')
                   elif kind == 'divider': out.append('<hr>')
                   elif kind == 'code': out.append(f"<pre><code>{esc(plain(data.get('rich_text', [])))}</code></pre>")
-                  elif kind == 'equation': out.append(f"<pre class='formula'>{esc(data.get('expression', ''))}</pre>")
+                  elif kind == 'equation': out.append(math_markup(data.get('expression', ''), True))
+                  elif kind in ('image','pdf','file'): out.append(render_media(block, lang))
                   else:
                       t = {'paragraph':'p','heading_1':'h2','heading_2':'h3','heading_3':'h4','quote':'blockquote','callout':'blockquote'}[kind]
                       out.append(f'<{t}>{content}</{t}>{children}')
@@ -117,8 +208,10 @@ jobs:
               home_attrs=bilingual('Home','Ana sayfa') if listing else ''
               controls='<div class="reading-language" aria-label="Language"><button type="button" data-reading-lang="en" aria-pressed="true">EN</button><button type="button" data-reading-lang="tr" aria-pressed="false">TR</button></div>' if listing else ''
               script=f'<script src="{prefix}reading-language.js" data-listing="{"yes" if listing else "no"}" defer></script>'
-              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html" {nav_attrs}>{nav_label}</a></nav>{controls}</header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html" {home_attrs}>{home_label}</a></footer>{script}</body></html>'''
-
+              math_head=MATH_HEAD if 'data-tex=' in body else MATH_HEAD[MATH_HEAD.index('<style>'):]
+              math_script=f'<script src="{prefix}math-render.js" defer></script>' if 'data-tex=' in body else ''
+              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}{math_head}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html" {nav_attrs}>{nav_label}</a></nav>{controls}</header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html" {home_attrs}>{home_label}</a></footer>{script}{math_script}</body></html>'''
+          
           def language_groups(posts, card, limit=None, prefix=''):
               groups=[]
               for lang, empty in [('EN','Nothing written here in English yet.'),('TR','Henüz buraya Türkçe bir şey yazmadım.')]:
@@ -127,7 +220,7 @@ jobs:
                   items=''.join(card(p) for p in selected).replace('href="posts/',f'href="{prefix}posts/') or f'<p>{empty}</p>'
                   groups.append(f'<div class="post-list" data-content-lang="{lang.lower()}">{items}</div>')
               return ''.join(groups)
-
+          
           READING_JS = '''(() => {
             const listing = document.currentScript.dataset.listing === 'yes';
             const buttons = document.querySelectorAll('[data-reading-lang]');
@@ -146,7 +239,7 @@ jobs:
               try { localStorage.setItem('playground-language', document.documentElement.lang); } catch (_) {}
             }
           })();'''
-
+          
           def select(props, key):
               return (props[key]['select'] or {}).get('name', '')
           
@@ -160,19 +253,19 @@ jobs:
               ('learning','Learning in Public','Öğrenme Günlüğü','∞','#274650',('Study Notes',),'Things I understand, things I think I understand, and things I need to revisit.','Anladıklarım, anladığımı sandıklarım ve dönüp tekrar bakmam gerekenler.'),
               ('projects','Things I Build','Ürettiklerim','⌘','#354854',('Projects',),'Sometimes to solve a problem. Sometimes just to see if I can.','Bazen bir ihtiyacı karşılamak, bazen de sırf yapabiliyor muyum görmek için.')
           ]
-
+          
           META_TR={'AI & Automation':'Yapay Zekâ ve Otomasyon','Mathematics':'Matematik','Finance & Data':'Finans ve Veri','Cinema & TV':'Sinema ve Dizi','Books & Reading':'Kitaplar','Gaming & D&D':'Oyunlar ve D&D','Life & Thoughts':'Hayat ve Düşünceler','Miscellaneous':'Diğer','Study Notes':'Ders Notları','Projects':'Projeler','Essay':'Deneme','Review':'İnceleme','Note':'Not','Tutorial':'Rehber','Experiment':'Deney','Project':'Proje','Article':'Yazı'}
           def metadata(p):
               cat,typ=p['category'],p['typ']
               if p['lang']=='TR': cat,typ=META_TR.get(cat,cat),META_TR.get(typ,typ)
               return f'{esc(cat)} · {esc(typ)} · {p["lang"]} {esc(p["date"])}'
-
+          
           def section_posts(posts, section):
               return [p for p in posts if p['category'] in section[5]]
-
+          
           def bilingual(en, tr):
               return f'data-en="{esc(en)}" data-tr="{esc(tr)}"'
-
+          
           def make_tiles(posts):
               tiles=[]
               for i,s in enumerate(SECTIONS,1):
@@ -183,7 +276,7 @@ jobs:
                   label_tr=f'{count_tr} içerik' if count_tr else 'Henüz içerik yok' 
                   tiles.append(f'<a class="tile" style="background:{color}" href="categories/{slug}.html"><span class="tile-number">{i:02d} / {esc(symbol)}</span><h3 {bilingual(en,tr)}>{esc(en)}</h3><p {bilingual(desc,desc_tr)}>{esc(desc)}</p><span class="tile-link" {bilingual(label_en+" ↗",label_tr+" ↗")}>{esc(label_en)} ↗</span></a>')
               return '<div class="tiles">'+''.join(tiles)+'</div>'
-
+          
           def build():
               sources = [s for s in paginate('POST','search',{'query':'Content Library','filter':{'property':'object','value':'data_source'}}) if plain(s.get('title', [])) == 'Content Library']
               if len(sources) != 1:
@@ -203,7 +296,7 @@ jobs:
                   date = (q['Publish Date']['date'] or {}).get('start','')
                   if date and date[:10] > datetime.now(timezone.utc).date().isoformat(): continue
                   ident = uuid.UUID(p['id']).hex
-                  body = render_blocks(paginate('GET',f"blocks/{p['id']}/children"))
+                  body = render_blocks(paginate('GET',f"blocks/{p['id']}/children"), lang)
                   if not body.strip(): raise SystemExit('An approved post has no body. Add text or set Draft.')
                   pair=plain(q.get('Article Key', {}).get('rich_text', [])).strip().casefold()
                   source=(q.get('Original Language', {}).get('select') or {}).get('name','')
@@ -224,6 +317,7 @@ jobs:
               out=Path('_site'); out.mkdir(exist_ok=True); (out/'posts').mkdir(exist_ok=True)
               for name in ('index.html','style.css','script.js'): shutil.copyfile(name,out/name)
               (out/'reading-language.js').write_text(READING_JS,encoding='utf-8')
+              (out/'math-render.js').write_text(MATH_JS,encoding='utf-8')
               def card(p):
                   return f'<article class="post-card"><div class="post-meta">{metadata(p)}</div><h3><a href="posts/{p["id"]}.html">{esc(p["title"])}</a></h3><p>{esc(p["summary"])}</p></article>'
               (out/'categories').mkdir(exist_ok=True)
@@ -302,7 +396,7 @@ jobs:
               for original, localized in tr_copy.items():
                   index=index.replace('data-tr="'+original+'"','data-tr="'+esc(localized)+'"')
               # Apply the approved editorial voice to static interface text only.
-              voice_copy = {'A PERSONAL SPACE BY SUEDA VADI': ('SUEDA VADI / DIGITAL PLAYGROUND', 'SUEDA VADI / DIGITAL PLAYGROUND'), 'Curiosity is my': ('My mind is a little', 'Kafamın içi biraz'), 'favorite variable.': ('overcrowded.', 'kalabalık.'), 'A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way.': ('Mathematics, finance, AI, films, books, games, and things that have absolutely nothing to do with any of them.', 'Matematik, finans, yapay zekâ, filmler, kitaplar, oyunlar ve bunlarla hiçbir alakası olmayan şeyler.'), 'Think creatively. Prove rigorously. Evolve continuously.': ('I thought putting everything into categories might help me keep it under control. An optimistic assumption.', 'Hepsini kategorilere ayırarak kontrol altına alabileceğimi düşündüm. İyimser bir yaklaşım.'), 'Explore the playground': ('Have a look', 'Bir göz at'), 'Curiosity, visualized.': ('If curiosity had a graph…', 'Merakın bir grafiği olsaydı…'), 'Follow an idea.': ('Things I’m into.', 'Nelerle ilgileniyorum?'), 'Different interests. One curious mind.': ('The categories are an attempt at order.', 'Kategoriler biraz düzen sağlama çabası.'), 'THE COLLECTION': ('THE COLLECTION', 'İLGİ ALANLARIM'), 'Latest writing.': ('Things I’ve managed to put into words.', 'Yazıya dökebildiklerim.'), 'All writing ↗': ('All writing ↗', 'Tüm yazılar ↗'), 'The lab': ('The lab', 'Deneyler'), 'Play with an equation.': ('Let’s get our hands a little dirty.', 'Biraz da ellerimizi kirletelim.'), 'THE LAB': ('THE LAB', 'DENEY ALANI'), 'Experiment 001 · Interactive mathematics': ('Experiment 001 · Interactive mathematics', 'Deney 001 · İnteraktif matematik'), 'QUADRATIC EXPLORER': ('QUADRATIC EXPLORER', 'PARABOLLER'), 'Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible.': ('Change the coefficient a and see what happens to the graph.', 'a katsayısını değiştir, grafiğin nasıl şekillendiğine bak.'), 'Reset experiment': ('Reset', 'Başa dön'), 'How it works.': ('What happens behind the scenes?', 'Perde arkasında neler oluyor?'), 'Built with AI assistance; AI-assisted editing and translation are available on request.': ('I built this with AI assistance. My thoughts are my own; I use AI for editing and translation when I choose to.', 'Bu siteyi yapay zekâ desteğiyle geliştirdim. Düşünceler bana ait; düzenleme ve çeviri için istediğimde yapay zekâdan yardım alıyorum.'), 'ABOUT THE PLAYGROUND': ('ABOUT ME', 'HAKKIMDA'), 'A work in progress.': ('I think I play quite a few different characters.', 'Kendi içimde birçok karakteri oynayan biriyim bence.'), "I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning.": ("I have a degree in mathematics and I'm doing a master's in financial mathematics at METU. I work with finance, data and AI. That's the relatively easy part of introducing myself.", "Matematik mezunuyum, ODTÜ'de finansal matematik üzerine yüksek lisans yapıyorum. Finans, veri ve yapay zekâyla uğraşıyorum. Bunlar kendimi tanıtmanın nispeten kolay kısmı."), 'Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. Content Library is built from approved Notion posts.': ('The rest depends on which day you ask. One day I might find myself creative, energetic and good at solving problems; the next I might be thinking about how quickly I lose interest in things.', 'Geri kalan kısmı ise hangi gün sorduğunuza bağlı. Bir gün kendimi yaratıcı, enerjik ve çözüm odaklı bulurken ertesi gün ne kadar maymun iştahlı olduğumu düşünüyor olabilirim.'), 'Made of curiosity. · v2.3.1': ('An ongoing experiment. · v2.4', 'Denemeye devam. · v2.4'), 'Back to top ↑': ('Back to top ↑', 'Başa dön ↑')}
+              voice_copy = {'A PERSONAL SPACE BY SUEDA VADI': ('SUEDA VADI / DIGITAL PLAYGROUND', 'SUEDA VADI / DIGITAL PLAYGROUND'), 'Curiosity is my': ('My mind is a little', 'Kafamın içi biraz'), 'favorite variable.': ('overcrowded.', 'kalabalık.'), 'A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way.': ('Mathematics, finance, AI, films, books, games, and things that have absolutely nothing to do with any of them.', 'Matematik, finans, yapay zekâ, filmler, kitaplar, oyunlar ve bunlarla hiçbir alakası olmayan şeyler.'), 'Think creatively. Prove rigorously. Evolve continuously.': ('I thought putting everything into categories might help me keep it under control. An optimistic assumption.', 'Hepsini kategorilere ayırarak kontrol altına alabileceğimi düşündüm. İyimser bir yaklaşım.'), 'Explore the playground': ('Have a look', 'Bir göz at'), 'Curiosity, visualized.': ('If curiosity had a graph…', 'Merakın bir grafiği olsaydı…'), 'Follow an idea.': ('Things I’m into.', 'Nelerle ilgileniyorum?'), 'Different interests. One curious mind.': ('The categories are an attempt at order.', 'Kategoriler biraz düzen sağlama çabası.'), 'THE COLLECTION': ('THE COLLECTION', 'İLGİ ALANLARIM'), 'Latest writing.': ('Things I’ve managed to put into words.', 'Yazıya dökebildiklerim.'), 'All writing ↗': ('All writing ↗', 'Tüm yazılar ↗'), 'The lab': ('The lab', 'Deneyler'), 'Play with an equation.': ('Let’s get our hands a little dirty.', 'Biraz da ellerimizi kirletelim.'), 'THE LAB': ('THE LAB', 'DENEY ALANI'), 'Experiment 001 · Interactive mathematics': ('Experiment 001 · Interactive mathematics', 'Deney 001 · İnteraktif matematik'), 'QUADRATIC EXPLORER': ('QUADRATIC EXPLORER', 'PARABOLLER'), 'Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible.': ('Change the coefficient a and see what happens to the graph.', 'a katsayısını değiştir, grafiğin nasıl şekillendiğine bak.'), 'Reset experiment': ('Reset', 'Başa dön'), 'How it works.': ('What happens behind the scenes?', 'Perde arkasında neler oluyor?'), 'Built with AI assistance; AI-assisted editing and translation are available on request.': ('I built this with AI assistance. My thoughts are my own; I use AI for editing and translation when I choose to.', 'Bu siteyi yapay zekâ desteğiyle geliştirdim. Düşünceler bana ait; düzenleme ve çeviri için istediğimde yapay zekâdan yardım alıyorum.'), 'ABOUT THE PLAYGROUND': ('ABOUT ME', 'HAKKIMDA'), 'A work in progress.': ('I think I play quite a few different characters.', 'Kendi içimde birçok karakteri oynayan biriyim bence.'), "I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning.": ("I have a degree in mathematics and I'm doing a master's in financial mathematics at METU. I work with finance, data and AI. That's the relatively easy part of introducing myself.", "Matematik mezunuyum, ODTÜ'de finansal matematik üzerine yüksek lisans yapıyorum. Finans, veri ve yapay zekâyla uğraşıyorum. Bunlar kendimi tanıtmanın nispeten kolay kısmı."), 'Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. Content Library is built from approved Notion posts.': ('The rest depends on which day you ask. One day I might find myself creative, energetic and good at solving problems; the next I might be thinking about how quickly I lose interest in things.', 'Geri kalan kısmı ise hangi gün sorduğunuza bağlı. Bir gün kendimi yaratıcı, enerjik ve çözüm odaklı bulurken ertesi gün ne kadar maymun iştahlı olduğumu düşünüyor olabilirim.'), 'Made of curiosity. · v2.3.1': ('An ongoing experiment. · v2.5', 'Denemeye devam. · v2.5'), 'Back to top ↑': ('Back to top ↑', 'Başa dön ↑')}
               import re
               def localize_node(match):
                   en = html.unescape(match.group(1))
