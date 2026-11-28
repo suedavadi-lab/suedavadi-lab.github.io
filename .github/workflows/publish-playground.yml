@@ -116,6 +116,33 @@ jobs:
           def select(props, key):
               return (props[key]['select'] or {}).get('name', '')
           
+          SECTIONS = [
+              ('numbers','Beyond Numbers','Sayıların Ötesi','∑','#713c43',('Mathematics','Finance & Data'),'Mathematics, finance, data and proofs.','Matematik, finans, veri ve kanıtlar.'),
+              ('ai','The AI Lab','Yapay Zekâ Laboratuvarı','{ }','#244942',('AI & Automation',),'AI, automation and creative experiments.','Yapay zekâ, otomasyon ve yaratıcı deneyler.'),
+              ('cinema','After the Credits','Jenerikten Sonra','▷','#67473b',('Cinema & TV',),'Cinema, television and stories that stay with us.','Sinema, diziler ve aklımızda kalan hikâyeler.'),
+              ('books','Between the Lines','Satır Araları','¶','#454052',('Books & Reading',),'Books, reading and ideas worth keeping.','Kitaplar, okumalar ve akılda kalan fikirler.'),
+              ('gaming','Beyond Reality','Gerçekliğin Ötesi','⚄','#514331',('Gaming & D&D',),'D&D, games and imaginary worlds.','D&D, oyunlar ve hayalî dünyalar.'),
+              ('life','Beautiful Chaos','Güzel Kaos','✳','#633d4c',('Life & Thoughts','Miscellaneous'),'Life, questions and thoughts without a label.','Hayat, sorular ve kalıplara sığmayan düşünceler.'),
+              ('learning','Learning in Public','Birlikte Öğrenmek','∞','#274650',('Study Notes',),'Study notes, research and new discoveries.','Ders notları, araştırmalar ve yeni keşifler.'),
+              ('projects','Things I Build','Ürettiklerim','⌘','#354854',('Projects',),'Projects, tools and interactive ideas.','Projeler, araçlar ve interaktif fikirler.')
+          ]
+
+          def section_posts(posts, section):
+              return [p for p in posts if p['category'] in section[5]]
+
+          def bilingual(en, tr):
+              return f'data-en="{esc(en)}" data-tr="{esc(tr)}"'
+
+          def make_tiles(posts):
+              tiles=[]
+              for i,s in enumerate(SECTIONS,1):
+                  slug,en,tr,symbol,color,cats,desc,desc_tr=s
+                  count=len(section_posts(posts,s))
+                  label_en=f"{count} published " + ("article" if count==1 else "articles")
+                  label_tr=f'{count} yayımlanmış içerik'
+                  tiles.append(f'<a class="tile" style="background:{color}" href="categories/{slug}.html"><span class="tile-number">{i:02d} / {esc(symbol)}</span><h3>{esc(en)}</h3><p {bilingual(desc,desc_tr)}>{esc(desc)}</p><span class="tile-link" {bilingual(label_en+" ↗",label_tr+" ↗")}>{esc(label_en)} ↗</span></a>')
+              return '<div class="tiles">'+''.join(tiles)+'</div>'
+
           def build():
               sources = [s for s in paginate('POST','search',{'query':'Content Library','filter':{'property':'object','value':'data_source'}}) if plain(s.get('title', [])) == 'Content Library']
               if len(sources) != 1:
@@ -143,21 +170,40 @@ jobs:
               for name in ('index.html','style.css','script.js'): shutil.copyfile(name,out/name)
               def card(p):
                   return f'<article class="post-card"><div class="post-meta">{esc(p["category"])} · {esc(p["typ"])} · {p["lang"]} {esc(p["date"])}</div><h3><a href="posts/{p["id"]}.html">{esc(p["title"])}</a></h3><p>{esc(p["summary"])}</p></article>'
-              categories=sorted({p['category'] for p in posts})
-              links=''.join(f'<a href="#cat-{i}">{esc(c)}</a>' for i,c in enumerate(categories))
-              groups=''.join(f'<section id="cat-{i}"><h2>{esc(c)}</h2><div class="post-list">'+''.join(card(p) for p in posts if p['category']==c)+'</div></section>' for i,c in enumerate(categories))
-              (out/'library.html').write_text(page('Content Library','<p class="eyebrow">WRITING / YAZILAR</p><h1>Ideas in the making.</h1><p>Essays, notes, reviews and experiments · Yazılar, notlar, yorumlar ve deneyler.</p><div class="category-links">'+links+'</div>'+(groups or '<p>No published posts yet. / Henüz yayınlanmış yazı yok.</p>')),encoding='utf-8')
+              (out/'categories').mkdir(exist_ok=True)
+              empty='<p>No published content yet. / Henüz yayımlanmış içerik yok.</p>'
+              links=[]
+              for s in SECTIONS:
+                  slug,en,tr,symbol,color,cats,desc,desc_tr=s
+                  selected=section_posts(posts,s)
+                  links.append(f'<a href="categories/{slug}.html">{esc(en)} · {len(selected)}</a>')
+                  listing=''.join(card(p) for p in selected).replace('href="posts/','href="../posts/') or empty
+                  extra='<p><a class="post-link" href="../index.html#lab">Try the mathematics experiment / Matematik deneyini keşfet ↗</a></p>' if slug in ('numbers','projects') else ''
+                  body=f'<p class="eyebrow">{esc(symbol)} / {esc(tr)}</p><h1>{esc(en)}</h1><p>{esc(desc)} / {esc(desc_tr)}</p>{extra}<div class="post-list">{listing}</div>'
+                  (out/'categories'/f'{slug}.html').write_text(page(en,body,prefix='../'),encoding='utf-8')
+              unknown=[p for p in posts if not any(p['category'] in s[5] for s in SECTIONS)]
+              if unknown: raise SystemExit('Unmapped approved category. Update SECTIONS before publishing.')
+              all_cards=''.join(card(p) for p in posts) or empty
+              (out/'library.html').write_text(page('Content Library','<p class="eyebrow">WRITING / YAZILAR</p><h1>Ideas in the making.</h1><p>Essays, notes, reviews and experiments · Yazılar, notlar, yorumlar ve deneyler.</p><div class="category-links">'+''.join(links)+'</div><div class="post-list">'+all_cards+'</div>'),encoding='utf-8')
               for p in posts:
                   meta=f'<p class="eyebrow">{esc(p["category"])} · {esc(p["typ"])} · {p["lang"]} {esc(p["date"])}</p>'
                   (out/'posts'/f'{p["id"]}.html').write_text(page(p['title'],f'<a href="../library.html">← Library / Kütüphane</a>{meta}<h1>{esc(p["title"])}</h1>{p["body"]}',p['lang'].lower(),'../'),encoding='utf-8')
               index=(out/'index.html').read_text(encoding='utf-8')
               anchor='<a href="#lab" data-en="The lab"'
               if anchor not in index or '<section id="lab"' not in index: raise SystemExit('Homepage structure changed. Review integration points.')
+              tile_start=index.index('<div class="tiles">')
+              tile_end=index.index('</section>',tile_start)
+              index=index[:tile_start]+make_tiles(posts)+'\n    '+index[tile_end:]
+              index=index.replace('data-en="A mind in" data-tr="Sürekli hareket">A mind in','data-en="Curiosity is my" data-tr="Merak benim">Curiosity is my').replace('data-en="motion." data-tr="halinde bir zihin.">motion.','data-en="favorite variable." data-tr="en sevdiğim değişken.">favorite variable.')
+              index=index.replace('</head>','<style>.hero h1{font-size:clamp(47px,5.7vw,83px)}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile{min-height:200px}.system-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.system-details div{padding:18px;border:1px solid #36525a;background:#173943;border-radius:4px}.system-details strong{display:block;font-size:1.2rem}.system-details small{color:#b4c8c7}@media(max-width:1000px){.tiles{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.tiles,.system-details{grid-template-columns:1fr}.hero h1{font-size:48px}}</style></head>',1)
+              stamp=datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+              status=f'<section class="section" id="system"><div class="section-head"><div><p class="eyebrow">BEHIND THE PLAYGROUND</p><h2 data-en="How it works." data-tr="Nasıl çalışıyor?">How it works.</h2></div></div><div class="system-details"><div><small data-en="Published content" data-tr="Yayımlanmış içerik">Published content</small><strong>{len(posts)}</strong></div><div><small data-en="Content last fetched (UTC)" data-tr="Son içerik aktarımı (UTC)">Content last fetched (UTC)</small><strong>{stamp}</strong></div><div><small data-en="Scheduled sync" data-tr="Planlanan senkronizasyon">Scheduled sync</small><strong data-en="Hourly · :17" data-tr="Saatlik · :17">Hourly · :17</strong></div></div><p style="margin-top:18px;color:#b4c8c7">Notion API → Python → GitHub Actions → GitHub Pages. <span data-en="Built with AI assistance; automated AI processing is not enabled." data-tr="Yapay zekâ desteğiyle geliştirildi; otomatik AI işleme henüz aktif değil.">Built with AI assistance; automated AI processing is not enabled.</span></p><a class="tile-link" href="https://github.com/suedavadi-lab/suedavadi-lab.github.io/actions" data-en="View workflow runs ↗" data-tr="Otomasyon kayıtları ↗">View workflow runs ↗</a></section>\n    '
+              index=index.replace('<section id="about"',status+'<section id="about"',1)
               index=index.replace(anchor,'<a href="library.html" data-en="Writing" data-tr="Yazılar">Writing</a>\n      '+anchor,1)
               recent=''.join(card(p) for p in posts[:3]) or '<p data-en="No published posts yet." data-tr="Henüz yayınlanmış yazı yok.">No published posts yet.</p>'
               section='<section id="writing" class="section"><div class="section-head"><div><p class="eyebrow">CONTENT LIBRARY</p><h2 data-en="Latest writing." data-tr="Son yazılar.">Latest writing.</h2></div><a class="tile-link" href="library.html" data-en="All writing ↗" data-tr="Tüm yazılar ↗">All writing ↗</a></div><div class="post-list">'+recent+'</div></section>\n    '
               index=index.replace('<section id="lab"',section+'<section id="lab"',1).replace('</head>',EXTRA+'</head>',1)
-              index=index.replace('This is version 1.0; automated publishing is a future experiment.','Content Library is built from approved Notion posts.').replace('Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.','İçerik kütüphanesi, onaylı Notion yazılarından oluşturulur.').replace('· v1.0','· v1.1')
+              index=index.replace('This is version 1.0; automated publishing is a future experiment.','Content Library is built from approved Notion posts.').replace('Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.','İçerik kütüphanesi, onaylı Notion yazılarından oluşturulur.').replace('· v1.0','· v2.0')
               (out/'index.html').write_text(index,encoding='utf-8')
               print(f'Build complete: {len(posts)} approved post(s). Drafts excluded. No Notion changes made.')
           
