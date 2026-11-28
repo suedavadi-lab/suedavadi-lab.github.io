@@ -1,0 +1,179 @@
+name: Publish Digital Playground
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build website from approved Notion content
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, urllib.parse, time, shutil, html, uuid
+          from pathlib import Path
+          from datetime import datetime, timezone
+          
+          TOKEN = os.environ.get('NOTION_TOKEN', '')
+          
+          def api(method, path, body=None):
+              if not TOKEN:
+                  raise SystemExit('Missing NOTION_TOKEN secret.')
+              req = urllib.request.Request('https://api.notion.com/v1/' + path,
+                  data=None if body is None else json.dumps(body).encode(), method=method,
+                  headers={'Authorization': 'Bearer ' + TOKEN, 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json'})
+              for attempt in range(5):
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as res:
+                          data = json.load(res)
+                      time.sleep(.35)
+                      return data
+                  except urllib.error.HTTPError as err:
+                      if err.code in (429, 500, 502, 503, 504) and attempt < 4:
+                          time.sleep(max(2 ** attempt, int(err.headers.get('Retry-After', '1'))))
+                          continue
+                      raise SystemExit(f'Notion API returned HTTP {err.code}. Check access and schema.') from None
+              raise SystemExit('Notion API request failed.')
+          
+          def paginate(method, path, body=None):
+              cursor = None
+              while True:
+                  params = dict(body or {}, page_size=100)
+                  if cursor:
+                      params['start_cursor'] = cursor
+                  result = api(method, path + '?' + urllib.parse.urlencode(params) if method == 'GET' else path, None if method == 'GET' else params)
+                  yield from result['results']
+                  if not result.get('has_more'):
+                      break
+                  cursor = result['next_cursor']
+          
+          def plain(parts):
+              return ''.join(p.get('plain_text', '') for p in parts)
+          
+          def esc(text):
+              return html.escape(str(text), quote=True)
+          
+          def rich(parts):
+              output = []
+              for p in parts:
+                  value = esc(p.get('plain_text', '')).replace('\n', '<br>')
+                  for flag, tag in [('code', 'code'), ('bold', 'strong'), ('italic', 'em'), ('strikethrough', 's'), ('underline', 'u')]:
+                      if p.get('annotations', {}).get(flag):
+                          value = f'<{tag}>{value}</{tag}>'
+                  url = p.get('href') or ''
+                  if urllib.parse.urlsplit(url).scheme in ('http', 'https'):
+                      value = f'<a href="{esc(url)}" rel="noopener noreferrer">{value}</a>'
+                  output.append(value)
+              return ''.join(output)
+          
+          def render_blocks(blocks):
+              out, current_list = [], None
+              for block in blocks:
+                  kind = block['type']; data = block.get(kind, {})
+                  # Fail safely instead of silently exposing linked pages or losing content.
+                  if kind not in {'paragraph', 'heading_1', 'heading_2', 'heading_3', 'quote', 'bulleted_list_item', 'numbered_list_item', 'code', 'divider', 'equation', 'callout'}:
+                      raise SystemExit(f'Unsupported Notion block: {kind}. Keep this page Draft until support is added.')
+                  if block.get('has_children') and kind not in {'bulleted_list_item', 'numbered_list_item', 'callout', 'paragraph', 'quote'}:
+                      raise SystemExit('Unsupported nested block. Keep this page Draft.')
+                  tag = {'bulleted_list_item':'ul','numbered_list_item':'ol'}.get(kind)
+                  if current_list and current_list != tag:
+                      out.append(f'</{current_list}>'); current_list = None
+                  if tag and tag != current_list:
+                      out.append(f'<{tag}>'); current_list = tag
+                  content = rich(data.get('rich_text', []))
+                  children = render_blocks(paginate('GET', f"blocks/{block['id']}/children")) if block.get('has_children') else ''
+                  if tag: out.append(f'<li>{content}{children}</li>')
+                  elif kind == 'divider': out.append('<hr>')
+                  elif kind == 'code': out.append(f"<pre><code>{esc(plain(data.get('rich_text', [])))}</code></pre>")
+                  elif kind == 'equation': out.append(f"<pre class='formula'>{esc(data.get('expression', ''))}</pre>")
+                  else:
+                      t = {'paragraph':'p','heading_1':'h2','heading_2':'h3','heading_3':'h4','quote':'blockquote','callout':'blockquote'}[kind]
+                      out.append(f'<{t}>{content}</{t}>{children}')
+              if current_list: out.append(f'</{current_list}>')
+              return '\n'.join(out)
+          
+          EXTRA = '''<style>.reading{max-width:850px;margin:0 auto;padding:64px 24px 90px}.reading h1{font-size:clamp(2.3rem,6vw,4.2rem);line-height:1.1;margin:24px 0}.reading h2{font-size:2rem;margin:48px 0 20px}.reading h3{font-size:1.4rem}.reading p,.reading li{line-height:1.8}.reading a,.post-link{color:#efb294}.reading pre{overflow:auto;background:#0b2229;padding:20px;white-space:pre-wrap}.reading blockquote{border-left:3px solid #e6a58b;padding-left:18px}.post-list{display:grid;gap:14px}.post-card{padding:24px;border:1px solid #36525a;background:#173943;border-radius:6px}.post-card h3{margin:9px 0}.post-card p{margin:8px 0}.post-meta{font-size:.8rem;letter-spacing:.05em;color:#e6a58b}.reading hr{border:0;border-top:1px solid #36525a;margin:28px 0}.category-links{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}.category-links a{padding:6px 10px;border:1px solid #36525a;border-radius:4px}</style>'''
+          
+          def page(title, body, lang='en', prefix=''):
+              return f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} | Digital Playground</title><link rel="stylesheet" href="{prefix}style.css">{EXTRA}</head><body><header class="shell topbar"><a class="brand" href="{prefix}index.html"><span class="monogram">sv<span>.</span></span><span class="brand-name">DIGITAL<br>PLAYGROUND</span></a><nav><a href="{prefix}library.html">Library / Kütüphane</a></nav></header><main class="reading">{body}</main><footer class="shell footer"><span>Digital Playground · Sueda Vadi</span><a href="{prefix}index.html">Home / Ana sayfa</a></footer></body></html>'''
+          
+          def select(props, key):
+              return (props[key]['select'] or {}).get('name', '')
+          
+          def build():
+              sources = [s for s in paginate('POST','search',{'query':'Content Library','filter':{'property':'object','value':'data_source'}}) if plain(s.get('title', [])) == 'Content Library']
+              if len(sources) != 1:
+                  raise SystemExit('Expected exactly one accessible Content Library data source.')
+              source_id = str(uuid.UUID(sources[0]['id']))
+              props = api('GET','data_sources/'+source_id)['properties']
+              expected = {'Title':'title','Category':'select','Content Type':'select','Language':'select','Status':'select','Summary':'rich_text','Featured':'checkbox','Publish Date':'date','Tags':'multi_select'}
+              if any(props.get(k, {}).get('type') != v for k,v in expected.items()):
+                  raise SystemExit('Content Library schema mismatch.')
+              posts = []
+              for p in paginate('POST',f'data_sources/{source_id}/query',{'filter':{'or':[{'property':'Status','select':{'equals':'Ready'}},{'property':'Status','select':{'equals':'Published'}}]}}):
+                  q = p['properties']
+                  if p.get('archived') or p.get('in_trash') or select(q,'Status') not in ('Ready','Published'): continue
+                  title = plain(q['Title']['title']).strip(); category = select(q,'Category'); lang = select(q,'Language'); typ = select(q,'Content Type')
+                  if not title or not category or lang not in ('EN','TR') or not typ:
+                      raise SystemExit('An approved post lacks Title, Category, Language or Content Type.')
+                  date = (q['Publish Date']['date'] or {}).get('start','')
+                  if date and date[:10] > datetime.now(timezone.utc).date().isoformat(): continue
+                  ident = uuid.UUID(p['id']).hex
+                  body = render_blocks(paginate('GET',f"blocks/{p['id']}/children"))
+                  if not body.strip(): raise SystemExit('An approved post has no body. Add text or set Draft.')
+                  posts.append(dict(id=ident,title=title,category=category,lang=lang,typ=typ,summary=plain(q['Summary']['rich_text']),featured=q['Featured']['checkbox'],date=date[:10],body=body))
+              posts.sort(key=lambda p:(p['featured'],p['date'],p['title']), reverse=True)
+              out=Path('_site'); out.mkdir(exist_ok=True); (out/'posts').mkdir(exist_ok=True)
+              for name in ('index.html','style.css','script.js'): shutil.copyfile(name,out/name)
+              def card(p):
+                  return f'<article class="post-card"><div class="post-meta">{esc(p["category"])} · {esc(p["typ"])} · {p["lang"]} {esc(p["date"])}</div><h3><a href="posts/{p["id"]}.html">{esc(p["title"])}</a></h3><p>{esc(p["summary"])}</p></article>'
+              categories=sorted({p['category'] for p in posts})
+              links=''.join(f'<a href="#cat-{i}">{esc(c)}</a>' for i,c in enumerate(categories))
+              groups=''.join(f'<section id="cat-{i}"><h2>{esc(c)}</h2><div class="post-list">'+''.join(card(p) for p in posts if p['category']==c)+'</div></section>' for i,c in enumerate(categories))
+              (out/'library.html').write_text(page('Content Library','<p class="eyebrow">WRITING / YAZILAR</p><h1>Ideas in the making.</h1><p>Essays, notes, reviews and experiments · Yazılar, notlar, yorumlar ve deneyler.</p><div class="category-links">'+links+'</div>'+(groups or '<p>No published posts yet. / Henüz yayınlanmış yazı yok.</p>')),encoding='utf-8')
+              for p in posts:
+                  meta=f'<p class="eyebrow">{esc(p["category"])} · {esc(p["typ"])} · {p["lang"]} {esc(p["date"])}</p>'
+                  (out/'posts'/f'{p["id"]}.html').write_text(page(p['title'],f'<a href="../library.html">← Library / Kütüphane</a>{meta}<h1>{esc(p["title"])}</h1>{p["body"]}',p['lang'].lower(),'../'),encoding='utf-8')
+              index=(out/'index.html').read_text(encoding='utf-8')
+              anchor='<a href="#lab" data-en="The lab"'
+              if anchor not in index or '<section id="lab"' not in index: raise SystemExit('Homepage structure changed. Review integration points.')
+              index=index.replace(anchor,'<a href="library.html" data-en="Writing" data-tr="Yazılar">Writing</a>\n      '+anchor,1)
+              recent=''.join(card(p) for p in posts[:3]) or '<p data-en="No published posts yet." data-tr="Henüz yayınlanmış yazı yok.">No published posts yet.</p>'
+              section='<section id="writing" class="section"><div class="section-head"><div><p class="eyebrow">CONTENT LIBRARY</p><h2 data-en="Latest writing." data-tr="Son yazılar.">Latest writing.</h2></div><a class="tile-link" href="library.html" data-en="All writing ↗" data-tr="Tüm yazılar ↗">All writing ↗</a></div><div class="post-list">'+recent+'</div></section>\n    '
+              index=index.replace('<section id="lab"',section+'<section id="lab"',1).replace('</head>',EXTRA+'</head>',1)
+              index=index.replace('This is version 1.0; automated publishing is a future experiment.','Content Library is built from approved Notion posts.').replace('Bu, 1.0 sürümü; otomatik içerik yayını sonraki deneylerden biri.','İçerik kütüphanesi, onaylı Notion yazılarından oluşturulur.').replace('· v1.0','· v1.1')
+              (out/'index.html').write_text(index,encoding='utf-8')
+              print(f'Build complete: {len(posts)} approved post(s). Drafts excluded. No Notion changes made.')
+          
+          if __name__ == '__main__': build()
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
