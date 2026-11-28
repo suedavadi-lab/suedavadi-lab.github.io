@@ -121,7 +121,7 @@ jobs:
 
           def language_groups(posts, card, limit=None, prefix=''):
               groups=[]
-              for lang, empty in [('EN','No published content in English yet.'),('TR','Henüz Türkçe içerik yok.')]:
+              for lang, empty in [('EN','Nothing written here in English yet.'),('TR','Henüz buraya Türkçe bir şey yazmadım.')]:
                   selected=[p for p in posts if p['lang']==lang]
                   if limit is not None: selected=selected[:limit]
                   items=''.join(card(p) for p in selected).replace('href="posts/',f'href="{prefix}posts/') or f'<p>{empty}</p>'
@@ -151,14 +151,14 @@ jobs:
               return (props[key]['select'] or {}).get('name', '')
           
           SECTIONS = [
-              ('numbers','Beyond Numbers','Sayıların Ötesinde','∑','#713c43',('Mathematics','Finance & Data'),'Mathematics, finance, data and proofs.','Matematiksel kanıtlar, finans ve verilerden çıkardığım sonuçlar.'),
-              ('ai','The AI Lab','Yapay Zekâ Atölyesi','{ }','#244942',('AI & Automation',),'AI, automation and creative experiments.','Yapay zekâyla neler yapabiliyorum? Denemelerim ve otomasyonlarım.'),
-              ('cinema','After the Credits','Jenerikten Sonra','▷','#67473b',('Cinema & TV',),'Cinema, television and stories that stay with us.','İzlediğim filmler, diziler ve aklımda kalan sahneler.'),
-              ('books','Between the Lines','Satır Araları','¶','#454052',('Books & Reading',),'Books, reading and ideas worth keeping.','Okuduğum kitaplar, altını çizdiğim satırlar ve düşündürdükleri.'),
-              ('gaming','Beyond Reality','Hayal Dünyaları','⚄','#514331',('Gaming & D&D',),'D&D, games and imaginary worlds.','D&D maceraları, oyunlar, karakterler ve fantastik dünyalar.'),
-              ('life','Beautiful Chaos','Aklıma Takılanlar','✳','#633d4c',('Life & Thoughts','Miscellaneous'),'Life, questions and thoughts without a label.','Hayata dair düşüncelerim, sorularım ve bazen sadece içimden geçenler.'),
-              ('learning','Learning in Public','Öğrenme Günlüğü','∞','#274650',('Study Notes',),'Study notes, research and new discoveries.','Ders notlarım, araştırmalarım ve yeni öğrendiğim şeyler.'),
-              ('projects','Things I Build','Ürettiklerim','⌘','#354854',('Projects',),'Projects, tools and interactive ideas.','Geliştirdiğim uygulamalar, küçük araçlar ve deneyebileceğin projeler.')
+              ('numbers','Beyond Numbers','Sayıların Ötesinde','∑','#713c43',('Mathematics','Finance & Data'),'Some things we can measure. Others we just think we can.','Bazı şeyleri ölçebiliyoruz. Bazılarını da ölçebildiğimizi sanıyoruz.'),
+              ('ai','The AI Lab','Yapay Zekâ Atölyesi','{ }','#244942',('AI & Automation',),"Where I accept that I'm not the hare and give the tortoise a technological advantage.",'Tavşan olmadığımı kabullenip kaplumbağaya teknoloji desteği sağladığım yer.'),
+              ('cinema','After the Credits','Jenerikten Sonra','▷','#67473b',('Cinema & TV',),'If only my mental overtime ended when the credits rolled.','Film bittiğinde zihinsel mesaim de bitse keşke.'),
+              ('books','Between the Lines','Satır Araları','¶','#454052',('Books & Reading',),"Books I've finished, abandoned, and still can't get out of my head.",'Okuduklarım, yarım bıraktıklarım ve hâlâ kafamdan atamadıklarım.'),
+              ('gaming','Beyond Reality','Hayal Dünyaları','⚄','#514331',('Gaming & D&D',),"Apparently, making decisions for myself wasn't enough. Now I make them for fictional characters too.",'Gerçek hayattaki kararlarım yetmezmiş gibi hayali karakterler adına da karar veriyorum.'),
+              ('life','Beautiful Chaos','Aklıma Takılanlar','✳','#633d4c',('Life & Thoughts','Miscellaneous'),"There's no guarantee any of these thoughts are going anywhere.",'Bazılarının bir yere varacağına dair herhangi bir garantim yok.'),
+              ('learning','Learning in Public','Öğrenme Günlüğü','∞','#274650',('Study Notes',),'Things I understand, things I think I understand, and things I need to revisit.','Anladıklarım, anladığımı sandıklarım ve dönüp tekrar bakmam gerekenler.'),
+              ('projects','Things I Build','Ürettiklerim','⌘','#354854',('Projects',),'Sometimes to solve a problem. Sometimes just to see if I can.','Bazen bir ihtiyacı karşılamak, bazen de sırf yapabiliyor muyum görmek için.')
           ]
 
           META_TR={'AI & Automation':'Yapay Zekâ ve Otomasyon','Mathematics':'Matematik','Finance & Data':'Finans ve Veri','Cinema & TV':'Sinema ve Dizi','Books & Reading':'Kitaplar','Gaming & D&D':'Oyunlar ve D&D','Life & Thoughts':'Hayat ve Düşünceler','Miscellaneous':'Diğer','Study Notes':'Ders Notları','Projects':'Projeler','Essay':'Deneme','Review':'İnceleme','Note':'Not','Tutorial':'Rehber','Experiment':'Deney','Project':'Proje','Article':'Yazı'}
@@ -241,7 +241,7 @@ jobs:
               unknown=[p for p in posts if not any(p['category'] in s[5] for s in SECTIONS)]
               if unknown: raise SystemExit('Unmapped approved category. Update SECTIONS before publishing.')
               all_cards=language_groups(posts,card)
-              library=f'<p class="eyebrow" {bilingual("WRITING","YAZILAR")}>WRITING</p><h1 {bilingual("Ideas in the making.","Yazılarım")}>Ideas in the making.</h1><p {bilingual("Essays, notes, reviews and experiments","Yazılarım, notlarım, yorumlarım ve deneylerim.")}>Essays, notes, reviews and experiments</p><div class="category-links">{"".join(links)}</div>{all_cards}'
+              library=f'<p class="eyebrow" {bilingual("WRITING","YAZILAR")}>WRITING</p><h1 {bilingual("Things I’ve managed to put into words.","Yazıya dökebildiklerim.")}>Things I’ve managed to put into words.</h1><p {bilingual("Essays, notes, reviews and experiments","Yazılarım, notlarım, yorumlarım ve deneylerim.")}>Essays, notes, reviews and experiments</p><div class="category-links">{"".join(links)}</div>{all_cards}'
               (out/'library.html').write_text(page('Content Library',library,listing=True),encoding='utf-8')
               for p in posts:
                   meta=f'<p class="eyebrow">{metadata(p)}</p>'
@@ -301,6 +301,31 @@ jobs:
               }
               for original, localized in tr_copy.items():
                   index=index.replace('data-tr="'+original+'"','data-tr="'+esc(localized)+'"')
+              # Apply the approved editorial voice to static interface text only.
+              voice_copy = {'A PERSONAL SPACE BY SUEDA VADI': ('SUEDA VADI / DIGITAL PLAYGROUND', 'SUEDA VADI / DIGITAL PLAYGROUND'), 'Curiosity is my': ('My mind is a little', 'Kafamın içi biraz'), 'favorite variable.': ('overcrowded.', 'kalabalık.'), 'A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way.': ('Mathematics, finance, AI, films, books, games, and things that have absolutely nothing to do with any of them.', 'Matematik, finans, yapay zekâ, filmler, kitaplar, oyunlar ve bunlarla hiçbir alakası olmayan şeyler.'), 'Think creatively. Prove rigorously. Evolve continuously.': ('I thought putting everything into categories might help me keep it under control. An optimistic assumption.', 'Hepsini kategorilere ayırarak kontrol altına alabileceğimi düşündüm. İyimser bir yaklaşım.'), 'Explore the playground': ('Have a look', 'Bir göz at'), 'Curiosity, visualized.': ('If curiosity had a graph…', 'Merakın bir grafiği olsaydı…'), 'Follow an idea.': ('Things I’m into.', 'Nelerle ilgileniyorum?'), 'Different interests. One curious mind.': ('The categories are an attempt at order.', 'Kategoriler biraz düzen sağlama çabası.'), 'THE COLLECTION': ('THE COLLECTION', 'İLGİ ALANLARIM'), 'Latest writing.': ('Things I’ve managed to put into words.', 'Yazıya dökebildiklerim.'), 'All writing ↗': ('All writing ↗', 'Tüm yazılar ↗'), 'The lab': ('The lab', 'Deneyler'), 'Play with an equation.': ('Let’s get our hands a little dirty.', 'Biraz da ellerimizi kirletelim.'), 'THE LAB': ('THE LAB', 'DENEY ALANI'), 'Experiment 001 · Interactive mathematics': ('Experiment 001 · Interactive mathematics', 'Deney 001 · İnteraktif matematik'), 'QUADRATIC EXPLORER': ('QUADRATIC EXPLORER', 'PARABOLLER'), 'Change the coefficient and see how the curve responds. A small example of making mathematical ideas tangible.': ('Change the coefficient a and see what happens to the graph.', 'a katsayısını değiştir, grafiğin nasıl şekillendiğine bak.'), 'Reset experiment': ('Reset', 'Başa dön'), 'How it works.': ('What happens behind the scenes?', 'Perde arkasında neler oluyor?'), 'Built with AI assistance; AI-assisted editing and translation are available on request.': ('I built this with AI assistance. My thoughts are my own; I use AI for editing and translation when I choose to.', 'Bu siteyi yapay zekâ desteğiyle geliştirdim. Düşünceler bana ait; düzenleme ve çeviri için istediğimde yapay zekâdan yardım alıyorum.'), 'ABOUT THE PLAYGROUND': ('ABOUT ME', 'HAKKIMDA'), 'A work in progress.': ('I think I play quite a few different characters.', 'Kendi içimde birçok karakteri oynayan biriyim bence.'), "I'm Sueda, a mathematics graduate and financial mathematics master's student at METU. This space connects my interests in finance, data, AI, cinema and the joy of learning.": ("I have a degree in mathematics and I'm doing a master's in financial mathematics at METU. I work with finance, data and AI. That's the relatively easy part of introducing myself.", "Matematik mezunuyum, ODTÜ'de finansal matematik üzerine yüksek lisans yapıyorum. Finans, veri ve yapay zekâyla uğraşıyorum. Bunlar kendimi tanıtmanın nispeten kolay kısmı."), 'Built with AI assistance, HTML, CSS and JavaScript. Published on GitHub Pages. Content Library is built from approved Notion posts.': ('The rest depends on which day you ask. One day I might find myself creative, energetic and good at solving problems; the next I might be thinking about how quickly I lose interest in things.', 'Geri kalan kısmı ise hangi gün sorduğunuza bağlı. Bir gün kendimi yaratıcı, enerjik ve çözüm odaklı bulurken ertesi gün ne kadar maymun iştahlı olduğumu düşünüyor olabilirim.'), 'Made of curiosity. · v2.3.1': ('An ongoing experiment. · v2.4', 'Denemeye devam. · v2.4'), 'Back to top ↑': ('Back to top ↑', 'Başa dön ↑')}
+              import re
+              def localize_node(match):
+                  en = html.unescape(match.group(1))
+                  if en not in voice_copy: return match.group(0)
+                  new_en, new_tr = voice_copy[en]
+                  return bilingual(new_en,new_tr)+'>'+esc(new_en)
+              index = re.sub(r'data-en="([^"]*)" data-tr="([^"]*)">([^<]*)',localize_node,index)
+              def voice_paragraph(en,tr):
+                  return f'<p {bilingual(en,tr)}>{esc(en)}</p>'
+              # Keep the approved two-part introduction together, with a separate paragraph.
+              motto = f'<p class="motto" {bilingual(*voice_copy["Think creatively. Prove rigorously. Evolve continuously."])}>{esc(voice_copy["Think creatively. Prove rigorously. Evolve continuously."][0])}</p>'
+              index=index.replace(motto,'',1)
+              hero_end=esc(voice_copy["A little mathematics, a little cinema, a lot of curiosity. Exploring ideas, building useful things and learning along the way."][0])+'</p>'
+              index=index.replace(hero_end,hero_end+voice_paragraph(*voice_copy["Think creatively. Prove rigorously. Evolve continuously."]),1)
+              about_extra=voice_paragraph("This site is my attempt to make room for all those characters. I'm curious to see how well they'll get along.","Bu site de biraz bütün bu karakterlere yer açma çabam. Hepsinin aynı anda ne kadar uyumlu çalışacağını ben de merak ediyorum.")
+              index=index.replace('<div class="socials">',about_extra+'<div class="socials">',1)
+              index=index.replace('>Source code ↗</a>',' data-en="Source code ↗" data-tr="Kaynak kod ↗">Source code ↗</a>')
+              index=index.replace('<p class="eyebrow">BEHIND THE PLAYGROUND</p>','<p class="eyebrow" data-en="BEHIND THE PLAYGROUND" data-tr="PERDE ARKASI">BEHIND THE PLAYGROUND</p>')
+              index=index.replace('</head>','<style>.hero-copy>p:not(.eyebrow){max-width:46ch}.hero-copy>p+ p{margin-top:12px}.hero h1{font-size:clamp(42px,5.1vw,73px);overflow-wrap:anywhere}.hero-copy>.primary{margin-top:16px}</style></head>',1)
+              missing=[s for s in ("My mind is a little","Kafamın içi biraz","Yazıya dökebildiklerim.","Kendi içimde birçok karakteri oynayan biriyim bence.") if s not in index]
+              if missing: raise SystemExit('Expected personality text missing. Check homepage structure.')
+              error_body='<p class="eyebrow">404</p><h1 '+bilingual("Apparently, I missed something here too.","Belli ki burada da bir şeyleri gözden kaçırmışım.")+'>Apparently, I missed something here too.</h1><p><a href="/index.html" '+bilingual("Back home","Ana sayfaya dön")+'>Back home</a></p>'
+              (out/'404.html').write_text(page('404',error_body,prefix='/',listing=True),encoding='utf-8')
               (out/'index.html').write_text(index,encoding='utf-8')
               print(f'Build complete: {len(posts)} approved post(s). Drafts excluded. No Notion changes made.')
           
