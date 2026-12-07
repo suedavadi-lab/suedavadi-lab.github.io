@@ -74,9 +74,11 @@ def manuscript(pid):
         tree=[]
         for b in pages('GET','blocks/'+parent+'/children'):
             kind=b['type']; content=b[kind]
+            if kind not in ALLOWED or content.get('is_toggleable'):
+                raise SystemExit('Unsupported block type: '+kind)
             count+=1
-            if count>60 or kind not in ALLOWED or content.get('is_toggleable'):
-                raise SystemExit('Unsupported block or more than 60 blocks: '+kind)
+            if count>300:
+                raise SystemExit('Article exceeds 300 total blocks (including blank paragraphs).')
             node={'type':kind,'runs':[],'children':[]}
             if kind!='divider':
                 node['color']=content.get('color','default')
@@ -96,7 +98,7 @@ def manuscript(pid):
         return tree
     tree=walk(pid)
     if not result or chars>12000 or len(result)>300:
-        raise SystemExit('Use a non-empty article of at most 12,000 characters, 60 blocks and 300 text spans.')
+        raise SystemExit('Use a non-empty article of at most 12,000 characters, 300 blocks and 300 text spans.')
     return {'tree':tree,'segments':result}
 
 
@@ -117,6 +119,23 @@ def translated_children(tree, texts):
         if node['children']: content['children']=translated_children(node['children'],texts)
         children.append({'object':'block','type':kind,kind:content})
     return children
+
+def child_batches(children):
+    batches=[]; batch=[]; count=0; size=0
+    for block in children:
+        nested=block[block['type']].get('children',[])
+        if len(nested)>100:
+            raise SystemExit('A nested list exceeds 100 children; split the list before translating.')
+        n=1+len(nested)
+        bsize=len(json.dumps(block,ensure_ascii=False).encode('utf-8'))+2
+        if bsize>400000 or n>101:
+            raise SystemExit('A single block exceeds the safe Notion payload limit.')
+        if batch and (count+n>100 or size+bsize>400000):
+            batches.append(batch); batch=[]; count=0; size=0
+        batch.append(block); count+=n; size+=bsize
+    if batch: batches.append(batch)
+    if not batches: raise SystemExit('No translated blocks to write.')
+    return batches
 
 def generate(title,lang,mode,category,blocks):
     fields={'translated_title':{'type':'string'}, 'translated_blocks':{'type':'array','items':{'type':'string'}},'source_edit':{'type':'string'},'source_summary':{'type':'string'},'translated_summary':{'type':'string'},'learning_notes':{'type':'string'}}
@@ -179,6 +198,7 @@ def process_one(sid,all_rows,p):
     if latest['last_edited_time']!=locked['last_edited_time'] or manuscript(pid)!=blocks: raise SystemExit('Original changed during processing; review before retrying.')
     other='EN' if lang=='TR' else 'TR'
     children=translated_children(blocks['tree'],out['translated_blocks'])
+    batches=child_batches(children)
     props={'Title':{'title':rt(out['translated_title'])},'Article Key':rich(pair),'Language':select(other),'Original Language':select(lang),'Writing Method':select('AI-Assisted Translation'),'Category':select(category),'Content Type':select(typ),'Status':select('Draft'),'Summary':rich(out['translated_summary']),'Featured':{'checkbox':q['Featured']['checkbox']},'Tags':{'multi_select':[{'id':t['id']} for t in q['Tags']['multi_select']]}}
     if q['Publish Date']['date']: props['Publish Date']={'date':q['Publish Date']['date']}
     updates={'AI Editing Suggestion':rich(out['source_edit']),'AI Learning Notes':rich(out['learning_notes']),'AI Request':select('Prepared')}
@@ -187,7 +207,11 @@ def process_one(sid,all_rows,p):
     # Store suggestions before creating the translation so a failure can be inspected safely.
     updates['AI Request']=select('Processing')
     api('PATCH','pages/'+pid,{'properties':updates})
-    api('POST','pages',{'parent':{'type':'data_source_id','data_source_id':sid},'properties':props,'children':children})
+    # Create the draft with the first batch; append remaining blocks in order.
+    # Keep payloads below Notion's 100-child limit, including nested blocks.
+    created=api('POST','pages',{'parent':{'type':'data_source_id','data_source_id':sid},'properties':props,'children':batches[0]})
+    for batch in batches[1:]:
+        api('PATCH','blocks/'+created['id']+'/children',{'children':batch})
     api('PATCH','pages/'+pid,{'properties':{'AI Request':select('Prepared')}})
     print('Prepared one translation draft. Original body unchanged. Review both drafts in Notion.')
 
