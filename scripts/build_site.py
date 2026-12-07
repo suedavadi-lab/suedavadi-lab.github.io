@@ -71,6 +71,7 @@ def build():
         links.append(f'<a href="categories/{slug}.html" {bilingual(en_link,tr_link)}>{esc(en_link)}</a>')
         listing=language_groups(selected,card,prefix='../')
         extra=f'<p><a class="post-link" href="../index.html#lab" {bilingual("Try the mathematics experiment ↗","Matematik deneyini dene ↗")}>Try the mathematics experiment ↗</a></p>' if slug in ('numbers','projects') else ''
+        if slug == 'projects': extra += '<p><a class="post-link" href="../experiments/2026-wrapped/" data-en="Explore my 2026 AI Wrapped ↗" data-tr="2026 AI Wrapped deneyimimi keşfet ↗">Explore my 2026 AI Wrapped ↗</a></p>'
         body=f'<p class="eyebrow">{esc(symbol)}</p><h1 {bilingual(en,tr)}>{esc(en)}</h1><p {bilingual(desc,desc_tr)}>{esc(desc)}</p>{extra}{search_panel()}{listing}'
         (out/'categories'/f'{slug}.html').write_text(page(en,body,prefix='../',listing=True),encoding='utf-8')
     unknown=[p for p in posts if not any(p['category'] in s[5] for s in SECTIONS)]
