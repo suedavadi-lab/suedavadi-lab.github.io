@@ -47,6 +47,7 @@ def build():
     posts.sort(key=lambda p:(p['featured'],p['date'],p['title']), reverse=True)
     out=Path('_site'); out.mkdir(exist_ok=True); (out/'posts').mkdir(exist_ok=True)
     for name in ('index.html','style.css','script.js','social-preview.jpg'): shutil.copyfile(name,out/name)
+    shutil.copytree('experiments/2026-wrapped', out/'experiments/2026-wrapped', dirs_exist_ok=True)
     with (out/'style.css').open('a',encoding='utf-8') as css_file:
         css_file.write((ASSETS / "responsive.css").read_text(encoding="utf-8"))
     (out/'reading-language.js').write_text(READING_JS,encoding='utf-8')
