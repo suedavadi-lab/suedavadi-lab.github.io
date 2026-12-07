@@ -47,6 +47,7 @@ def build():
     posts.sort(key=lambda p:(p['featured'],p['date'],p['title']), reverse=True)
     out=Path('_site'); out.mkdir(exist_ok=True); (out/'posts').mkdir(exist_ok=True)
     for name in ('index.html','style.css','script.js','social-preview.jpg'): shutil.copyfile(name,out/name)
+    shutil.copytree('experiments/2026-wrapped', out/'experiments/2026-wrapped', dirs_exist_ok=True)
     with (out/'style.css').open('a',encoding='utf-8') as css_file:
         css_file.write((ASSETS / "responsive.css").read_text(encoding="utf-8"))
     (out/'reading-language.js').write_text(READING_JS,encoding='utf-8')
@@ -70,6 +71,7 @@ def build():
         links.append(f'<a href="categories/{slug}.html" {bilingual(en_link,tr_link)}>{esc(en_link)}</a>')
         listing=language_groups(selected,card,prefix='../')
         extra=f'<p><a class="post-link" href="../index.html#lab" {bilingual("Try the mathematics experiment ↗","Matematik deneyini dene ↗")}>Try the mathematics experiment ↗</a></p>' if slug in ('numbers','projects') else ''
+        if slug == 'projects': extra += '<p><a class="post-link" href="../experiments/2026-wrapped/" data-en="Explore my 2026 AI Wrapped ↗" data-tr="2026 AI Wrapped deneyimimi keşfet ↗">Explore my 2026 AI Wrapped ↗</a></p>'
         body=f'<p class="eyebrow">{esc(symbol)}</p><h1 {bilingual(en,tr)}>{esc(en)}</h1><p {bilingual(desc,desc_tr)}>{esc(desc)}</p>{extra}{search_panel()}{listing}'
         (out/'categories'/f'{slug}.html').write_text(page(en,body,prefix='../',listing=True),encoding='utf-8')
     unknown=[p for p in posts if not any(p['category'] in s[5] for s in SECTIONS)]
@@ -105,6 +107,7 @@ def build():
     status=f'<section class="section" id="system"><div class="section-head"><div><p class="eyebrow">BEHIND THE PLAYGROUND</p><h2 data-en="How it works." data-tr="Bu site nasıl çalışıyor?">How it works.</h2></div></div><div class="system-details"><div><small data-en="Published content" data-tr="Yayındaki içerik sayısı">Published content</small><strong {bilingual(str(sum(p["lang"]=="EN" for p in posts)),str(sum(p["lang"]=="TR" for p in posts)))}>{sum(p["lang"]=="EN" for p in posts)}</strong></div><div><small data-en="Content last fetched (UTC)" data-tr="Notion verilerinin son alınma zamanı (UTC)">Content last fetched (UTC)</small><strong>{stamp}</strong></div><div><small data-en="Scheduled sync" data-tr="Güncelleme sıklığı">Scheduled sync</small><strong data-en="Hourly · :17" data-tr="Her saat, :17">Hourly · :17</strong></div></div><p style="margin-top:18px;color:#b4c8c7">Notion API → Python → GitHub Actions → GitHub Pages. <span data-en="Built with AI assistance; AI-assisted editing and translation are available on request." data-tr="Bu siteyi yapay zekâ desteğiyle geliştirdim. Yazılarımı istediğimde yapay zekâ ile düzenleyip çevirebiliyorum.">Built with AI assistance; AI-assisted editing and translation are available on request.</span></p><a class="tile-link" href="https://github.com/suedavadi-lab/suedavadi-lab.github.io/actions" data-en="View workflow runs ↗" data-tr="Otomasyonun çalışma kayıtları ↗">View workflow runs ↗</a></section>\n    '
     index=index.replace('<section id="about"',status+'<section id="about"',1)
     index=index.replace(anchor,'<a href="library.html" data-en="Writing" data-tr="Yazılar">Writing</a>\n      '+anchor,1)
+    index=index.replace('<section id="lab"', '<section id="wrapped" class="section"><div style="background:#21192f;border:1px solid #65517f;border-radius:16px;padding:32px;color:#eee5ff"><p class="eyebrow" style="color:#a2e4cc" data-en="ANNUAL RECAP · 2026" data-tr="YILIN ÖZETİ · 2026">ANNUAL RECAP · 2026</p><h2 style="color:#c8b3ff">My 2026 AI Wrapped</h2><p data-en="A year of learning, building and digital curiosity." data-tr="Öğrenmek, üretmek ve merak etmekle geçen bir yıl.">A year of learning, building and digital curiosity.</p><a href="experiments/2026-wrapped/" style="color:#a2e4cc" data-en="Explore my 2026 ↗" data-tr="2026 yılımı keşfet ↗">Explore my 2026 ↗</a></div></section><section id="lab"',1)
     recent=language_groups(posts,lambda p: card(p,False),limit=3)
     section='<section id="writing" class="section"><div class="section-head"><div><p class="eyebrow" data-en="CONTENT LIBRARY" data-tr="YAZILAR">CONTENT LIBRARY</p><h2 data-en="Latest writing." data-tr="Son yazılarım">Latest writing.</h2></div><a class="tile-link" href="library.html" data-en="All writing ↗" data-tr="Tüm yazılarım ↗">All writing ↗</a></div>'+recent+'</section>\n    '
     index=index.replace('<section id="lab"',section+'<section id="lab"',1).replace('</head>',EXTRA+'</head>',1)
